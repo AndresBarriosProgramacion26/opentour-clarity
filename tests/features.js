@@ -28,4 +28,26 @@ assert.equal(related.rows.length,1);
 assert.equal(related.rows[0].name,'b');
 assert.ok(related.rows[0].cosine>0&&related.rows[0].cosine<=1);
 assert.throws(()=>similarPassages('nothing here',[]));
+
+// Sharing words in a new order is a discovery result, not a verbatim match.
+const passage='Copper bells greet hikers beyond pine ridges.';
+const reordered={name:'reordered',text:'Beyond pine ridges, hikers greet copper bells.'};
+const partial={name:'partial',text:'Copper bells echoed across the orchard.'};
+const irrelevant={name:'unrelated',text:'Velvet ribbons decorate ceramic lanterns indoors.'};
+const orderedSources=[partial,irrelevant,reordered];
+for(const sources of [orderedSources,[...orderedSources].reverse()]){
+  const rows=similarPassages(passage,sources).rows;
+  assert.deepEqual(rows.map(row=>row.name),['reordered','partial']);
+  assert.equal(rows[0].source,reordered.text);
+  assert.ok(rows[0].cosine>rows[1].cosine);
+}
+const exactSource='Copper bells greet hikers.';
+const compareExact=refs=>{
+  const {matched,total,score,spans,attribution}=compare(passage,refs,4);
+  return {matched,total,score,spans,attribution};
+};
+assert.equal(compareExact([reordered.text,irrelevant.text]).matched,0);
+const exactBaseline=compareExact([exactSource]);
+assert.equal(exactBaseline.matched,4);
+assert.deepEqual(compareExact([exactSource,...orderedSources.map(source=>source.text)]),exactBaseline);
 console.log('Browser passage retrieval passed');
