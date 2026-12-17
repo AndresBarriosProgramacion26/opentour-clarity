@@ -62,8 +62,15 @@ $('check').onclick = () => {
 $('save').onclick = () => {
   if (!report) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({...report,feedback:$('feedback').value},null,2)],{type:'application/json'}));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({...report,title:$('title').value,feedback:$('feedback').value},null,2)],{type:'application/json'}));
   a.download = 'similarity-report.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('s').value], {type:'text/plain'}));
+  a.download = 'draft.txt';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
