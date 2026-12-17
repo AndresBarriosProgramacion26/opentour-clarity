@@ -1,1 +1,55 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenTour Clarity</title><style>*{box-sizing:border-box}body{margin:0;font:16px system-ui;background:#f0f4f8;color:#14283c}header{background:#173b59;color:white;padding:24px}main{max-width:1050px;margin:auto;padding:24px}section{background:white;border:1px solid #dce4ec;border-radius:12px;padding:20px;margin:16px 0}textarea{width:100%;min-height:180px;padding:12px;border:1px solid #aab9c7;border-radius:6px;font:inherit}button{background:#176a73;color:white;border:0;border-radius:6px;padding:12px 18px;font:inherit;cursor:pointer}mark{background:#ffe39a}#passages{white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:650px){.grid{grid-template-columns:1fr}}small{color:#53677b}progress{width:100%}input,button{max-width:100%}.grid>*{min-width:0}button{margin:5px 0}button:disabled{opacity:.5}pre{overflow-wrap:anywhere}@media print{button,input,textarea,select{display:none}}</style><header><strong>OpenTour Clarity</strong> · Academic integrity workspace</header><main><h1>Document similarity checker</h1><p>Compare your submission against reference text. All processing stays in your browser.</p><section class="grid"><div><h2>Submission</h2><input id="title" placeholder="Assignment title" aria-label="Assignment title"><button id="download">Download draft</button><input id="sf" type="file" accept=".txt,.md,text/plain"><textarea dir="auto" id="s" aria-label="Submission text" placeholder="Paste your document"></textarea></div><div><h2>Reference corpus</h2><input id="rf" type="file" multiple accept=".txt,.md,text/plain"><textarea dir="auto" id="r" aria-label="Reference text" placeholder="Separate references with --- on a line by itself"></textarea></div></section><label>Phrase length <select id="length"><option>3</option><option selected>5</option><option>8</option></select></label> <label><input id="quotes" type="checkbox"> Exclude double-quoted text</label><button id="check">Check similarity</button><section><h2>Writing process</h2><p id="stats"></p><button id="snapshot">Save revision</button> <button id="replay">Replay revisions</button> <button id="clearHistory">Clear history</button><pre id="history" style="white-space:pre-wrap"></pre><pre id="playback" style="white-space:pre-wrap"></pre><h3>Feedback notes</h3><textarea dir="auto" id="feedback" placeholder="Add feedback on this draft"></textarea><button id="print" >Print report</button></section> <button id="save" disabled>Export report</button><section aria-live="polite"><h2>Similarity report</h2><h1 id="score">—</h1><progress id="bar" max="100" value="0"></progress><p id="detail">Add submission and reference text to begin.</p><div id="sources"></div><div id="passages" dir="auto"></div><small>Score = percentage of submission words covered by matching consecutive phrases of the selected length. Similarity is not proof of plagiarism. No internet or academic database is searched.</small></section><p><a href="https://github.com/venkata-sai-01/opentour-clarity">Source code and contributions</a></p></main><script src="checker.js"></script><script src="app.js"></script><script src="writing.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenTour Clarity • Multilingual writing studio</title>
+<meta name="description" content="Compare drafts and sources with multilingual highlighting, revision playback and transparent similarity reports.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap row"><strong class="brand"><svg width="31" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 3h8l12 12-12 13H2l12-13z" fill="#6244d8"/><path d="M14 3h7l11 12-11 13h-7l11-13z" fill="#08a68a"/></svg>OpenTour Clarity</strong>
+<nav><a href="#workspace">Workspace</a><a href="#report">Report</a><a href="#historyPanel">Revisions</a><a href="https://github.com/venkata-sai-01/opentour-clarity">GitHub ↗</a></nav></div></header>
+<main class="wrap">
+<div class="intro row"><div><small>WRITING STUDIO</small><h1>Compare your writing</h1>
+<p>Find shared passages and trace them back to your sources.</p></div>
+<button id="example">Try an example ↗</button></div>
+<div class="layout" id="workspace">
+<div class="editor">
+<section><div class="row"><h2><i>01</i> Your draft</h2><label class="file">Import draft<input id="sf" type="file" accept=".txt,.md,text/plain"></label></div>
+<div class="line"><input id="title" placeholder="Untitled assignment" aria-label="Assignment title"><select id="lang" aria-label="Draft language"></select></div>
+<button id="detect">Suggest language</button><textarea id="s" dir="auto" aria-label="Submission text" placeholder="Write here or paste a draft…"></textarea>
+<div class="row"><span id="stats"></span><button id="download">Save TXT ↓</button></div></section>
+<section><div class="row"><h2><i>02</i> Reference sources</h2><label class="file">Add files<input id="rf" type="file" multiple accept=".txt,.md,text/plain"></label></div>
+<p>Use TXT or Markdown. Separate pasted sources with --- on a line by itself.</p>
+<textarea id="r" dir="auto" aria-label="Reference text" placeholder="Paste source passages here…"></textarea><div id="fileList"></div>
+<details><summary>Search your local library</summary><p>Start the optional Python service for your imported web, journal and paper texts. Search by title or passage.</p>
+<input id="query" aria-label="Library search" placeholder="Search words"><button id="search">Find sources</button><div id="library"></div></details>
+</section>
+<section id="historyPanel"><h2>Writing history</h2><p>Snapshots last until you leave this page. Paste events alone cannot establish authorship.</p>
+<button id="snapshot">Save revision</button> <button id="replay">Replay ▷</button> <button id="clearHistory">Clear history</button>
+<pre id="history"></pre><pre id="playback" dir="auto"></pre>
+<label>Feedback notes<textarea id="feedback" dir="auto" placeholder="Add comments for the next draft…"></textarea></label></section>
+</div>
+<div class="rail">
+<section class="settings"><h2>Comparison settings</h2>
+<label>Match mode<select id="mode"><option value="same">Same language</option><option value="english">Translate draft to English</option></select></label>
+<p id="modeNote">Compare against sources in the draft language.</p>
+<label>Minimum phrase<select id="length"><option value="3">3 words</option><option value="5" selected>5 words</option><option value="8">8 words</option></select></label>
+<label><input id="quotes" type="checkbox"> Exclude quoted passages</label>
+<button id="check">Check similarity →</button><p id="status" role="status"></p></section>
+<section id="report"><small>SIMILARITY REPORT</small>
+<h2 id="reportTitle"></h2><div id="score">—</div><progress id="bar" max="100" value="0"></progress>
+<p id="detail" aria-live="polite">Add a draft and at least one source to start.</p>
+<div id="sources"></div><div id="passages" dir="auto"></div>
+<p>Highlighted words count once, even across overlapping sources. Review citations before drawing conclusions.</p>
+<button id="save" disabled>Export JSON</button> <button id="print">Print / PDF</button></section>
+<section><h2>AI writing lab</h2><p>Experimental local classifier. Requires a trained model for your language. False positives are possible. Never use for grading or discipline.</p>
+<select id="aiLang" aria-label="AI model language"></select>
+<label><input type="checkbox" id="para"> English paraphrase model</label>
+<button id="ai">Check model signal</button><p id="signal" role="status"></p></section>
+</div></div>
+<footer>Local comparison uses only the sources you provide. No automatic web or student archive search. <a href="https://github.com/venkata-sai-01/opentour-clarity#readme">Methods &amp; setup ↗</a></footer>
+</main>
+<script src="languages.js"></script><script src="checker.js"></script><script src="metric.js"></script><script src="app.js"></script><script src="writing.js"></script>
+</body></html>

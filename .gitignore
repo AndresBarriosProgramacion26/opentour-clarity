@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Private Clarity inputs and model data
+__pycache__/
+*.pyc
+*.db*
+*.sqlite*
+*.class
+.venv/
+private/
+*.jsonl

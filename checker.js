@@ -1,6 +1,15 @@
-function tokens(text) {
+function tokens(text, language='en') {
+  const norm = word => word.normalize('NFKC').toLocaleLowerCase(language);
+  const result = [];
+  if (typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter(language, {granularity:'word'});
+    for (const {segment,index,isWordLike} of segmenter.segment(text)) {
+      if (isWordLike) result.push({word:norm(segment), start:index, end:index+segment.length});
+    }
+    return result;
+  }
   return Array.from(text.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu), m => ({
-    word: m[0].normalize('NFKC').toLowerCase(),
+    word: norm(m[0]),
     start: m.index, end: m.index + m[0].length
   }));
 }
@@ -20,12 +29,12 @@ function overlap(a,b) {
   return 100 * common / (a.size + b.size - common || 1);
 }
 
-function compare(text, refs, n=5, excludeQuotes=false) {
+function compare(text, refs, n=5, excludeQuotes=false, language='en') {
   if (!Number.isInteger(n) || n < 1) throw RangeError('Invalid phrase length');
-  const list = tokens(text), covered = new Set(), spans = [];
+  const list = tokens(text,language), covered = new Set(), spans = [];
   if (excludeQuotes) {
     let i = 0;
-    for (const m of text.matchAll(/"[^"]*"|“[^”]*”/gu)) {
+    for (const m of text.matchAll(/"[^"]*"|“[^”]*”|«[^»]*»|「[^」]*」|『[^』]*』/gu)) {
       while (i < list.length && list[i].start < m.index+m[0].length) {
         list[i].skip = list[i].start >= m.index;
         i++;
@@ -35,7 +44,7 @@ function compare(text, refs, n=5, excludeQuotes=false) {
   const total = list.filter(t => !t.skip).length;
   const vocab = phrases(list,1), pairs = phrases(list,2);
   const sources = refs.map(ref => {
-    const words = tokens(ref), keys = phrases(words,n), hits = new Set();
+    const words = tokens(ref,language), keys = phrases(words,n), hits = new Set();
     for (let i=0; i+n<=list.length; i++) {
       const part = list.slice(i,i+n);
       if (part.some(t=>t.skip) || !keys.has(part.map(t=>t.word).join(' '))) continue;
@@ -51,6 +60,6 @@ function compare(text, refs, n=5, excludeQuotes=false) {
     spans.push([start,list[i].end]);
   }
   return {score:100*covered.size/(total||1), total, matched:covered.size,
-    excluded:list.length-total, spans, sources, n, excludeQuotes};
+    excluded:list.length-total, spans, sources, language, n, excludeQuotes};
 }
 if (typeof module !== 'undefined') module.exports = { compare, tokens };

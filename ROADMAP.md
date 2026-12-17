@@ -1,9 +1,9 @@
-# Roadmap
-- [ ] Validate multilingual tokenization and similarity with licensed fixtures.
-- [ ] Test PDF and DOCX import, including accessibility and failure handling.
-- [ ] Integrate citation lookup and grammar assistance with privacy controls.
-- [ ] Evaluate multilingual embeddings and translated matching.
-- [ ] Build authenticated classroom roles and private assignment storage.
-- [ ] Publish benchmarks and screenshots after testing.
+# Research and engineering roadmap
 
-176-language coverage and 40+ translated languages are targets, not verified capabilities.
+- [x] Locale-aware tokenization, independent source scores and optional English matching
+- [x] Local SQLite library and opt-in classifier training
+- [ ] Expand reviewed native-language tests beyond 13 fixtures
+- [ ] Benchmark translated matches with aligned, openly licensed passages
+- [ ] Publish independent error rates by language, topic and proficiency before any claims of AI detection accuracy
+- [ ] Support accessible PDF and DOCX text extraction
+- [ ] Design authenticated classroom roles with separate private storage and deletion controls
