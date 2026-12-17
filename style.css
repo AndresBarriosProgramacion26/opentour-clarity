@@ -49,3 +49,11 @@ video{max-width:100%;max-height:300px}
 @media(max-width:600px){button,summary{min-height:44px}input,textarea,select{font-size:16px!important}section{padding:16px}}
 
 @media print{#classroom,#practice{display:none!important}}
+.skip{position:absolute;left:-9999px}.skip:focus{left:1em;top:1em;background:white;padding:12px;z-index:2}
+.actions{margin-bottom:18px}.demo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.demo select{width:auto}
+.demo label{margin:0}.demo button,button[aria-pressed=true]{background:#322578;color:white;border-color:#322578}
+#relatedRows article{border-left:3px solid #169880;padding:6px 16px;background:#f4faf9;margin-top:12px;border-radius:0 8px 8px 0}
+#relatedRows article p{color:#303453}#relatedRows{max-height:500px;overflow:auto}
+.quick #coach,.quick #practice,.quick #lab,.quick #studio,.quick #historyPanel,.quick .full,.quick .format{display:none}
+@media(max-width:800px){#discovery{order:1}#coach{order:2}#studio{order:3}#lab{order:4}nav{max-width:100%}.demo{width:100%}.demo label{font-size:13px}}
+@media print{.actions,#discovery,#lab{display:none!important}#sources{display:block!important}#categories{display:none!important}}

@@ -8,16 +8,20 @@
 
 **[New workflow guide](docs/WORKFLOWS.md)** · [Review a manuscript](docs/WORKFLOWS.md#review-a-manuscript) · [Blind grading and reports](docs/WORKFLOWS.md#run-a-classroom) · [Current limits](docs/WORKFLOWS.md#limits-and-validation)
 
-The demo may run an earlier release. Download or clone this branch for the features below.
+**Try the free browser demo** in English, తెలుగు or हिन्दी. Choose a sample, run the comparison and select **Find passages** to explore related wording. No account or payment is needed.
 
-Compare a draft with texts you have permission to use. Start with **Try an example**, inspect the shared words and check whether the passage needs attribution. The editor also records manual snapshots and lets you replay revisions.
+[Search models and setup](docs/SEARCH.md) · [Download the source ZIP](https://github.com/venkata-sai-01/opentour-clarity/archive/refs/heads/main.zip) · [Help improve language support](https://github.com/venkata-sai-01/opentour-clarity/issues)
+
+The hosted demo runs the static editor. Python tools, model inference and classroom records run separately on your own computer or server.
+
+Compare a draft with texts you have permission to use. Start with **Run demo**, inspect the shared words and check whether the passage needs attribution. The editor also records manual snapshots and lets you replay revisions.
 
 | Tool | What runs today | Scope |
 | --- | --- | --- |
 | Similarity | Highlighted phrases, vocabulary and adjacent word pairs | 184 selectable language codes, 13 native-language example tests |
 | English comparison | Browser Translator when available, or optional local M2M100 | 68 configured local input languages. Confirm the suggested language or select manually |
 | Source library | SQLite full-text lookup by language, title and words | Import authorized web extracts, books, journal passages and papers |
-| AI writing lab | Train and run separate experimental classifiers for nine languages, plus a separate English paraphrase task | Local setup and labeled data required. No pretrained detectors bundled |
+| Related passages | Browser word search plus optional MiniLM, MPNet, E5 or BGE-M3 embeddings and BGE reranking | Local model installation required for semantic retrieval |\n| AI writing lab | Train and run separate experimental classifiers for nine languages, plus a separate English paraphrase task | Local setup and labeled data required. No pretrained detectors bundled |
 | Draft coach | English grammar cues, four citation styles and configurable local coaching | Browser and Chrome side panel |
 | Feedback | Paragraph comments, four-part rubric, recorded feedback and review exports | Microphone requires a secure context |
 | Integrity review | PDF/DOCX flags, visible metadata, OCR import and style changes | Compare two samples privately, no cheating verdict |
@@ -56,7 +60,7 @@ python tools/extension.py
 python -m pip install -r local/requirements.txt -r classroom/requirements.txt
 python tests/local_test.py
 python tests/http_test.py
-python tests/workflows_test.py
+python tests/workflows_test.py\npython tests/privacy_test.py\npython tests/retrieval_test.py
 ```
 
 The optional browser test needs Playwright, Chromium and a free local port 8787.

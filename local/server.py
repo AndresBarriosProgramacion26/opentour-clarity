@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 DATA = Path.home()/'.opentour-clarity'
-PUBLIC = {'index.html','app.js','writing.js','style.css','checker.js','languages.js','metric.js','review.js','workspace.js','coach.js'}
+PUBLIC = {'index.html','app.js','writing.js','style.css','checker.js','languages.js','metric.js','review.js','workspace.js','discovery.js','coach.js'}
 LANGS = 'en es ja ar de nl tr fr el'.split()
 
 
@@ -135,18 +135,41 @@ def detector():
     return tokenizer,model,label
 
 
-def baseline(text,lang,para):
-    if lang!='en' or para or not 400<=len(text.strip())<=12000:
+@lru_cache(maxsize=1)
+def fine_tuned(lang,para):
+    """Use an explicitly labelled local classifier. Never load a bare base model."""
+    name=model_name(lang,para).removesuffix('.json')
+    folder=DATA/'classifiers'/name
+    if not (folder/'model.safetensors').is_file():
+        raise ValueError('Install a fine-tuned classifier under classifiers/'+name+' first.')
+    from transformers import AutoTokenizer, AutoModelForSequenceClassification
+    kwargs=dict(local_files_only=True,trust_remote_code=False)
+    tokenizer=AutoTokenizer.from_pretrained(folder,**kwargs)
+    model,info=AutoModelForSequenceClassification.from_pretrained(folder,use_safetensors=True,output_loading_info=True,**kwargs)
+    positive='AI_PARAPHRASE' if para else 'AI'
+    labels=model.config.id2label
+    if info['missing_keys'] or info['mismatched_keys'] or len(labels)!=2 or set(labels.values())!={'HUMAN',positive}:
+        raise ValueError('Classifier weights or explicit HUMAN and '+positive+' labels missing.')
+    return tokenizer,model.eval(),next(k for k,v in labels.items() if v==positive)
+
+
+def baseline(text,lang,para,custom=False):
+    if custom:
+        model_name(lang,para)
+        if not 400<=len(text.strip())<=12000:
+            raise ValueError('Use 400–12,000 characters for the fine-tuned model.')
+    elif lang!='en' or para or not 400<=len(text.strip())<=12000:
         raise ValueError('Choose English writing and use 400–12,000 characters for the GPT-2 baseline.')
+    tokenizer,model,label=fine_tuned(lang,para) if custom else detector()
     import torch
-    tokenizer,model,label=detector()
     def scores():
         with torch.inference_mode():
             for i in windows(text):
                 encoded=tokenizer(text[i:i+800],return_tensors='pt')
                 if encoded['input_ids'].shape[1]<=512:
                     yield i,model(**encoded).logits.softmax(dim=-1)[0,label].item()
-    return combine(text,scores(),None,'English GPT-2 research baseline',None)
+    title=('Local '+lang+(' AI paraphrase' if para else ' AI writing')) if custom else 'English GPT-2 research baseline'
+    return combine(text,scores(),None,title,None)
 
 
 def combine(text,scores,validation,label,score):
@@ -204,18 +227,23 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=(5500000 if self.path=='/api/extract' else 900000):
                 raise ValueError('Invalid input size.')
             data=json.loads(self.rfile.read(n))
+            if self.path=='/api/related':
+                from retrieval import retrieve
+                return self.send(retrieve(self.server.db,data))
             if self.path=='/api/discover':
                 return self.send(extra.discovery(data['provider'],data['query']))
             if self.path=='/api/extract':
                 return self.send(extra.extract(data['blob'],data['type']))
             if self.path=='/api/coach':
-                return self.send(extra.coach(data['text'],data.get('mode','Questions'),data.get('level','Standard')))
+                return self.send(extra.coach(data['text'],data.get('mode','Questions'),data.get('level','Standard'),data.get('question',''),data.get('history')))
             lang=data['lang']
             if self.path=='/api/scan':
                 return self.send(dict(rows=extra.candidates(self.server.db,lang,data['text'],data['n'])))
             if self.path=='/api/search':
                 return self.send(dict(rows=search(self.server.db,lang,data['query'])))
             if self.path=='/api/classify':
+                if data.get('custom'):
+                    return self.send(baseline(data['text'],lang,data.get('paraphrase',False),custom=True))
                 run=baseline if data.get('baseline') else classify
                 return self.send(run(data['text'],lang,data.get('paraphrase',False)))
             if self.path=='/api/detect':

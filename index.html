@@ -3,24 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OpenTour Clarity • Multilingual writing studio</title>
+<title>OpenTour Clarity | Free multilingual similarity checker and writing studio</title>
+<link rel="canonical" href="https://opentour-clarity.vercel.app/">
+<meta name="theme-color" content="#191936">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OpenTour Clarity · Free writing studio">
+<meta property="og:description" content="Compare passages, check citations and review drafts in your browser. No signup required.">
+<meta property="og:url" content="https://opentour-clarity.vercel.app/">
+<meta name="twitter:card" content="summary">
 <meta name="description" content="Compare drafts and sources with multilingual highlighting, revision playback and transparent similarity reports.">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body><a class="skip" href="#s">Skip to draft</a>
 <header><div class="wrap row"><strong class="brand"><svg width="31" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 3h8l12 12-12 13H2l12-13z" fill="#6244d8"/><path d="M14 3h7l11 12-11 13h-7l11-13z" fill="#08a68a"/></svg>OpenTour Clarity</strong>
-<nav><a href="#studio">Review studio</a><a href="#workspace">Workspace</a><a href="#report">Report</a><a href="#historyPanel">Revisions</a><a href="https://github.com/venkata-sai-01/opentour-clarity">GitHub ↗</a></nav></div></header>
+<nav><a class="full" href="#studio">Review studio</a><a href="#workspace">Workspace</a><a href="#report">Report</a><a class="full" href="#historyPanel">Revisions</a><a href="https://github.com/venkata-sai-01/opentour-clarity">GitHub ↗</a></nav></div></header>
 <main class="wrap">
-<div class="intro row"><div><small>WRITING STUDIO</small><h1>Compare your writing</h1>
-<p>Find shared passages and trace them back to your sources.</p></div>
-<button id="example">Try an example ↗</button></div>
-<section id="practice"><details><summary>Timed practice exam</summary>
-<p>Open the downloaded app offline. Start a timer on a private device. Your answers stay in this browser’s local storage until you clear them. The timer and tab changes are self-reported. This practice mode cannot lock the device.</p>
-<label>Minutes <input type="number" min="1" max="240" id="duration" value="30"></label>
-<button id="begin">Start practice</button> <button id="resume">Resume saved session</button> <button id="clearExam">Clear local copy</button>
-<div id="attempt" hidden><strong id="remaining"></strong><textarea id="answer" aria-label="Exam answer" placeholder="Write your answer or code here"></textarea>
-<button id="finish">Finish and download answers</button></div><p id="examStatus" role="status"></p>
-</details></section>
+<div class="intro row"><div><small>FREE &amp; OPEN SOURCE</small><h1>Compare your writing</h1>
+<p>Compare drafts with your sources. The browser check keeps your text on this device.</p></div>
+<div class="demo"><label for="demoLang">Try a sample</label>
+<select id="demoLang"><option value="en">English</option><option value="te">తెలుగు</option><option value="hi">हिन्दी</option></select>
+<button id="example">Run demo ↗</button></div></div>
+<div class="row actions"><div><button id="viewMode" aria-pressed="false">Quick check</button>
+<button id="shareApp">Share app</button> <span id="shareLink" role="status"></span></div>
+<a href="https://github.com/venkata-sai-01/opentour-clarity/blob/main/CONTRIBUTING.md">Contribute on GitHub ↗</a></div>
 <div class="layout" id="workspace">
 <div class="editor">
 <section><div class="row"><h2><i>01</i> Your draft</h2><label class="file">Import draft<input id="sf" type="file" accept=".txt,.md,text/plain"></label></div>
@@ -43,15 +48,23 @@
 <details><summary>Search your local library</summary><p>Start the optional Python service for your imported web, journal and paper texts. Search by title or passage.</p>
 <input id="query" aria-label="Library search" placeholder="Search words"><button id="search">Find sources</button><div id="library"></div></details>
 </section>
+<section id="discovery"><h2>Find related passages</h2>
+<p>Compare nearby wording even when word order changes. Higher values rank passages for review. These scores never change the exact-match percentage.</p>
+<label>Search method<select id="engine"><option value="browser">Browser · shared words</option><option value="mini">Local · MiniLM</option><option value="mpnet">Local · MPNet</option><option value="e5">Local · Multilingual E5</option><option value="bge">Local · BGE-M3</option></select></label>
+<label><input type="checkbox" id="catalog" disabled> Include private library across languages</label>
+<label><input type="checkbox" id="rank" disabled> Rerank top 20 with BGE reranker v2 M3</label>
+<p>Local models need the <a href="https://github.com/venkata-sai-01/opentour-clarity/blob/main/docs/SEARCH.md">Python setup</a> and a first-use download. Search uses whole passages before similarity exclusions.</p>
+<button id="findRelated">Find passages</button><p id="relatedStatus" role="status"></p><div id="relatedRows"></div></section>
 <section id="coach"><h2>Draft coach</h2>
 <p>Check English grammar patterns and citation cues while you type. Review each suggestion in context.</p>
-<ul id="advice"></ul>
+<ul id="advice"></ul><details><summary>Find wording issues in this draft</summary><p>Choose a highlight to select its location in the editor.</p><div id="issues"></div></details>
 <label>Reference style<select id="citationStyle"><option>APA</option><option>MLA</option><option>Harvard</option><option>Chicago author-date</option></select></label>
 <details open><summary>Revision and integrity checks</summary><p>English rules and author–reference hints. Inspect flags in context. Mixed scripts and invisible characters can be legitimate.</p>
 <ul id="hints"></ul><pre id="docFlags" role="status"></pre></details>
-<label>Coaching mode<select id="skill"><option>Questions</option><option>Brainstorm</option><option>Examples</option><option>Proofread</option><option>Off</option></select></label>
+<label>Coaching mode<select id="skill"><option>Questions</option><option>Brainstorm</option><option>Examples</option><option>Revision</option><option>Proofread</option><option>Off</option></select></label>
 <label>Reading level<select id="level"><option>Foundational</option><option selected>Standard</option><option>Advanced</option></select></label>
-<p>AI questions require the local Python service and Ollama.</p><button id="guide">Ask local coach</button><pre id="questions"></pre>
+<p>AI questions require the local Python service and Ollama.</p><label>Ask about your draft <input id="ask" maxlength="400" placeholder="Where does my argument need evidence?"></label>
+<button id="guide">Ask local coach</button> <button id="clearChat">Clear conversation</button><pre id="questions" role="status"></pre>
 <details><summary>Compare with a previous draft</summary>
 <label>Previous writing<textarea id="baseline"></textarea></label>
 <label>Previous document<input type="file" id="oldDoc" accept=".docx,.pdf,.txt,.jpg,.jpeg,.png,.wav"></label>
@@ -70,10 +83,12 @@ Evidence
 Organization
 Attribution</textarea></label><button id="applyLabels">Apply rubric</button> <button id="saveSet">Save set</button>
 <label class="file">Load set<input type="file" id="readSet" accept=".json"></label></details>
+<label>Four percentage weights in criterion order, totaling 100
+<input id="weights" value="25,25,25,25" placeholder="25,25,25,25"></label>
 <div id="paper"></div><div id="rubric"></div><strong id="grade"></strong>
 <p>Record with permission. Stop recording before returning feedback.</p>
 <label><input type="checkbox" id="camera"> Include video</label> <button id="record">Record voice note</button> <button id="stop" disabled>Stop</button> <button id="erase">Remove recording</button>
-<video id="voice" controls hidden playsinline></video><button id="speak">Read feedback aloud</button><p id="reviewStatus" role="status"></p>
+<video id="voice" controls hidden playsinline></video><button id="saveMedia" hidden>Download recording</button> <button id="speak">Read feedback aloud</button><p id="reviewStatus" role="status"></p>
 <button id="returnFile">Save annotated review</button>
 <label>Read a saved review<input id="loadReview" type="file" accept=".json"></label></section>
 <section id="historyPanel"><h2>Writing history</h2><p>Snapshots last until you leave this page. Paste events alone cannot establish authorship.</p>
@@ -93,19 +108,27 @@ Attribution</textarea></label><button id="applyLabels">Apply rubric</button> <bu
 <label><input id="bib" type="checkbox"> Exclude bibliography from heading onward</label>
 <label><input id="autoScan" type="checkbox"> Scan private library (local server)</label>
 <button id="check">Check similarity →</button><p id="status" role="status"></p></section>
-<section id="report"><small>SIMILARITY REPORT</small>
+<section id="report" tabindex="-1" aria-label="Similarity report"><small>SIMILARITY REPORT</small>
 <h2 id="reportTitle"></h2><div id="score">—</div><progress id="bar" max="100" value="0"></progress>
 <p id="detail" aria-live="polite">Add a draft and at least one source to start.</p>
-<details><summary>Match categories</summary><ol id="categories"></ol></details><details open><summary>Sources</summary><div id="sources"></div></details><div id="passages" dir="auto"></div>
+<div role="group" aria-label="Report view"><button id="showSources" aria-pressed="true">Sources</button> <button id="showMatches" aria-pressed="false">Match categories</button></div>
+<ol id="categories" hidden></ol><div id="sources"></div><div id="passages" dir="auto"></div>
 <p>Highlighted words count once, even across overlapping sources. Review citations before drawing conclusions.</p>
 <button id="save" disabled>Export JSON</button> <button id="print">Print / PDF</button></section>
-<section><h2>AI writing lab</h2><p>Experimental local classifier. Requires a trained model for your language. False positives are possible. Never use for grading or discipline.</p>
+<section id="lab"><h2>AI writing lab</h2><p>Experimental local classifier. Requires a trained model for your language. False positives are possible. Never use for grading or discipline.</p>
 <select id="aiLang" aria-label="AI model language"></select>
 <label><input type="checkbox" id="para"> English paraphrase model</label>
 <label><input type="checkbox" id="pretrained"> Use optional English GPT-2 research baseline (downloads weights on first run). Unsuitable for modern authorship judgments.</label>
-<button id="ai">Check model signal</button><p id="signal" role="status"></p><details><summary>Sentence signals</summary><p>Mean model scores from overlapping windows. Scores are uncalibrated and cannot establish authorship.</p><ol id="segments"></ol></details></section>
+<label><input type="checkbox" id="useCustom"> Use a locally fine-tuned transformer with explicit class labels</label><button id="ai">Check model signal</button><p id="signal" role="status"></p><details><summary>Sentence signals</summary><p>Mean model scores from overlapping windows. Scores are uncalibrated and cannot establish authorship.</p><ol id="segments"></ol></details></section>
 </div></div>
+<section id="practice"><details><summary>Timed practice exam</summary>
+<p>Open the downloaded app offline. Start a timer on a private device. Your answers stay in this browser’s local storage until you clear them. The timer and tab changes are self-reported. This practice mode cannot lock the device.</p>
+<label>Minutes <input type="number" min="1" max="240" id="duration" value="30"></label>
+<button id="begin">Start practice</button> <button id="resume">Resume saved session</button> <button id="clearExam">Clear local copy</button>
+<div id="attempt" hidden><strong id="remaining"></strong><textarea id="answer" aria-label="Exam answer" placeholder="Write your answer or code here"></textarea>
+<button id="finish">Finish and download answers</button></div><p id="examStatus" role="status"></p>
+</details></section>
 <footer>Local comparison uses only the sources you provide. No automatic web or student archive search. <a href="https://github.com/venkata-sai-01/opentour-clarity#readme">Methods &amp; setup ↗</a></footer>
 </main>
-<script src="languages.js"></script><script src="checker.js"></script><script src="metric.js"></script><script src="app.js"></script><script src="writing.js"></script><script src="coach.js"></script><script src="review.js"></script><script src="workspace.js"></script>
+<script src="languages.js"></script><script src="checker.js"></script><script src="metric.js"></script><script src="app.js"></script><script src="writing.js"></script><script src="coach.js"></script><script src="review.js"></script><script src="workspace.js"></script><script src="discovery.js"></script>
 </body></html>

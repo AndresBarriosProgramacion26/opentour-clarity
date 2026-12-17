@@ -58,7 +58,7 @@ async function local(route,payload) {
   }
   if(route==='coach'&&$('classroom')){
     if(!confirm('Send this text to the classroom server and its Ollama instance for coaching?'))throw Error('Cancelled');
-    const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'coach',text:payload.text})});
+    const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'coach',text:payload.text,question:payload.question,history:payload.history})});
     const data=await res.json();
     if(!res.ok)throw Error(data.detail||'Coaching unavailable');
     return data;
@@ -167,6 +167,7 @@ $('check').onclick = async () => {
   $('passages').append(s.slice(pos));
   report = {...result,excludeAbstract:!!$('abstract').checked,hasTemplate:!!$('template').value.trim(),originalLang,translatedToEnglish:english,submission:s};
   $('save').disabled = false;
+  $('report').focus?.({preventScroll:true});
   $('score').scrollIntoView({block:'center'});
 };
 $('save').onclick = () => {
@@ -188,10 +189,18 @@ $('example').onclick = () => {
   if (($('s').value || $('r').value || references.length) && !confirm('Replace the draft and sources with an example?')) return;
   $('r').value='Urban trees cool nearby streets by providing shade and reducing heat.';
   $('s').value='Urban trees cool nearby streets by providing shade. Our study also measures humidity at noon.';
-  $('lang').value='en';
+  const demo=$('demoLang').value||'en';
+  if(demo==='te'){
+    $('r').value='పట్టణాల్లో చెట్లు నీడను అందించి వీధులను చల్లగా ఉంచుతాయి.';
+    $('s').value='పట్టణాల్లో చెట్లు నీడను అందించి వీధులను చల్లగా ఉంచుతాయి. మా బృందం మధ్యాహ్నం ఉష్ణోగ్రతలను కొలిచింది.';
+  }else if(demo==='hi'){
+    $('r').value='शहरों में पेड़ छाया देकर सड़कों को ठंडा रखते हैं।';
+    $('s').value='शहरों में पेड़ छाया देकर सड़कों को ठंडा रखते हैं। हमारी टीम ने दोपहर में तापमान मापा।';
+  }
+  $('lang').value=demo;
   $('length').value='5';
   $('autoScan').checked=false;
-  $('title').value='Urban shade';
+  $('title').value='Urban shade';$('template').value='';
   $('mode').value='same';
   $('mode').onchange();
   $('rf').value=$('sf').value=$('fileList').textContent='';
@@ -229,7 +238,7 @@ $('manuscript').onclick=()=>{
 };
 $('aiLang').onchange=$('para').onchange=$('pretrained').onchange=()=>{
   $('segments').replaceChildren();
-  $('pretrained').disabled=$('aiLang').value!=='en'||$('para').checked;
+  $('pretrained').disabled=$('aiLang').value!=='en'||$('para').checked||$('useCustom').checked;
   if($('pretrained').disabled)$('pretrained').checked=false;
   $('signal').textContent='';
   $('para').disabled=$('aiLang').value!=='en';
@@ -240,7 +249,7 @@ $('ai').onclick=async()=>{
   const lang=$('aiLang').value, request=version;
   $('segments').replaceChildren();$('signal').textContent='Checking local model…';
   try {
-    const data=await local('classify',{lang,text:$('s').value,paraphrase:$('para').checked,baseline:$('pretrained').checked});
+    const data=await local('classify',{lang,text:$('s').value,paraphrase:$('para').checked,baseline:$('pretrained').checked,custom:$('useCustom').checked});
     if (request!==version)return;
     for(const part of data.sentences){
       const row=document.createElement('li');

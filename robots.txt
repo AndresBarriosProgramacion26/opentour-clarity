@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://opentour-clarity.vercel.app/sitemap.xml

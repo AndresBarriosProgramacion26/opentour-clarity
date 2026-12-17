@@ -36,7 +36,7 @@ The pilot prints three instructor keys and three learner keys. Use different bro
 - **Privacy** concerns remain. Text, times, recordings and small groups can reveal identities. Remove identifying details. Server owners retain access to mappings. Media recording needs permission, a supported codec and a secure context. Request consent and include written equivalents. A local voice is required for spoken feedback.
 - **Writing profiles** compare checkpoints within a room. The activity summary includes observed input time capped at 30 seconds per interval, paste events, edit count and tool settings. Drafts of 400 characters or longer with under a minute of observed input or fewer than ten edits get a review cue. Imports and offline work commonly trigger these cues. Browser state is editable. No flag proves authorship, misconduct or intent.
 - **Answer grouping** uses whitespace-normalized equality or at least 80% Jaccard overlap of word triples with a group representative. Review every answer, especially code where symbols can change meaning. Grade one answer first, open the group and apply only the scores and general feedback to up to 100 answers. The server validates the batch in one transaction. This workflow never executes student code.
-- **Review library** saves four criterion labels and reusable comments as a JSON set. Share that file with other graders. The numerical scale remains 1–4 with equal weights. Media and paragraph notes stay in individual review files.
+- **Review library** saves four criterion labels and reusable comments as a JSON set. Share that file with other graders. The numerical scale is 1–4 and weights default to equal shares. Media and paragraph notes stay in individual review files.
 - **Exports** include activity CSV and a ZIP with extracted texts, per-paper summaries, released review JSON and grade PDFs. The built-in PDF font has limited character support. Keep JSON for full Unicode and media. Review extracted values before importing CSV into a spreadsheet.
 
 ## Private reporting and integration
@@ -55,3 +55,18 @@ Set CLARITY_COACH=1 on the classroom server only after configuring local Ollama 
 ## Limits and validation
 
 This pilot has no native institutional account directory, admin enrollment, Canvas Asset Processor, automatic Blackboard group sync, large licensed content archive, secure exam lockdown, handwriting model, validated modern AI or bypasser detector, or formal VPAT/ACR. Offline practice records tab visibility and uses a device clock. A user can change both. Use only for practice. Keep institutional data out until identity, retention, security, accessibility and relevant classroom workflows have been independently reviewed.
+
+## Private pre-checks, activity and removal requests
+
+Enable temporary checks only with permission to use classroom finals for comparison. An instructor must opt in to both class matching and private pre-checks, with immediate report visibility. Once at least three other finals are available, a learner can send a draft for an in-memory check. Only combined word counts come back. The app writes no paper, receipt, draft text, fingerprint or audit event for that check. Configure infrastructure separately to prevent request body logging. Repeated queries can disclose information about the collection through scores, so use synthetic data in the pilot.
+
+Regular submission still creates a database record. Students can request removal using their current receipt. Only an instructor in the same room can approve or reject. Approval removes that checkpoint and the receipt from the active tables. A locked assignment or graded final cannot be removed here. A replacement supersedes an outstanding request for the old draft. Audit records and request metadata remain, and backups, prior exports, screenshots and SQLite storage remnants are outside this workflow. This is not secure erasure.
+
+Instructors can search the most recent 200 actions or export all matching actions to CSV. The log covers sign-in, changes, submissions, marking, withdrawal decisions and exports. Blind mode masks learner IDs until release. The database owner can still see underlying identities. Logs are operational records with no tamper-proof guarantee.
+
+## Configurable teaching tools
+
+- Set three peer questions before the first submission. Each answer remains attached to its prompt.
+- Assign four positive integer weights totaling 100. Scores are calculated as the sum of criterion weight × rating / 4. Independent reviewers must use identical labels and weights. Save and share the rubric JSON before marking.
+- Download recorded feedback directly or keep it inside the review JSON. Provide accessible text equivalents.
+- The local coach accepts a short follow-up question. It sends the last two exchanges with the current draft, keeps up to five turns on screen and clears conversation when the draft changes. Choose Revision for sentence-level review.

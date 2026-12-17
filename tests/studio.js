@@ -56,5 +56,19 @@ for(const [,src] of html.matchAll(/<script src="(.*?)"/g)) vm.runInContext(fs.re
   e.manuscript.click();
   assert.equal(e.abstract.checked,true);
   assert.equal(e.length.value,'8');
+  ctx.confirm=()=>true;
+  for(const lang of ['te','hi']){
+    e.demoLang.value=lang;
+    e.example.click();
+    assert.equal(e.lang.value,lang);
+    assert.ok(parseFloat(e.score.textContent)>0&&parseFloat(e.score.textContent)<100);
+    await e.findRelated.click();
+    assert.ok(e.relatedRows.children.length>0);
+  }
+  e.showMatches.click();
+  assert.equal(e.categories.hidden,false);
+  e.weights.value='70,10,10,10';
+  [4,1,1,1].forEach((v,i)=>e.rubric.children[i].children[0].value=String(v));
+  assert.equal(vm.runInContext('ClarityReview.value().grade',ctx),77.5);
   console.log('Studio integration checks passed');
 })().catch(error=>{ console.error(error); process.exitCode=1; });

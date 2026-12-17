@@ -19,6 +19,14 @@ def check(browser,teacher,student):
     mobile.click('#example')
     assert mobile.inner_text('#score')=='53.3%'
     assert mobile.evaluate('document.documentElement.scrollWidth')<=360
+    assert mobile.locator('#report').evaluate('(el)=>el===document.activeElement')
+    mobile.click('#showMatches')
+    assert mobile.locator('#categories li').count()>0
+    mobile.click('#findRelated')
+    mobile.locator('#relatedRows article').first.wait_for()
+    mobile.click('#viewMode')
+    assert not mobile.locator('#lab').is_visible()
+    mobile.click('#viewMode')
     mobile.fill('#s','pаper\u200b citation (Jones, 2010)')
     assert 'Cyrillic' in mobile.inner_text('#docFlags')
     assert 'Jones' in mobile.inner_text('#hints')
@@ -56,7 +64,7 @@ def check(browser,teacher,student):
     t.get_by_text('Save independent review for',exact=False).click()
     t.get_by_text('you graded this paper',exact=False).wait_for()
     t.get_by_text('Close and release grades').click()
-    t.get_by_text('Read feedback',exact=False).wait_for()
+    t.locator('#classroom').get_by_text('Read feedback ·',exact=False).wait_for()
     a.get_by_text('Refresh',exact=True).click()
     a.get_by_text('Read feedback · 75/100').click()
     assert a.inner_text('#grade')=='75 / 100'

@@ -12,8 +12,9 @@ CREATE TABLE IF NOT EXISTS marks(room TEXT,uid TEXT,grader TEXT,payload TEXT,PRI
 CREATE TABLE IF NOT EXISTS released(room TEXT PRIMARY KEY);
 """
 DEFAULT=dict(blind=False,replace=False,delay=False,due=0,graders=1,coach='Questions',level='Standard',
-             department='',index=False,template='',minimum=5,quotes=True,bibliography=True,abstract=False)
-MODES=['Off','Questions','Brainstorm','Examples','Proofread']
+             strength='One strength',question='A question for the author',revision='One specific revision',
+             department='',index=False,practice=False,template='',minimum=5,quotes=True,bibliography=True,abstract=False)
+MODES=['Off','Questions','Brainstorm','Examples','Revision','Proofread']
 LEVELS=['Foundational','Standard','Advanced']
 
 
@@ -42,7 +43,8 @@ def configure(db,room,data):
     ensure(all(type(p[k]) is type(v) for k,v in DEFAULT.items()) and p['graders'] in (1,2,3)
            and 0<=p['due']<32503680000 and (not p['delay'] or p['due'])
            and p['coach'] in MODES and p['level'] in LEVELS and len(p['department'])<100
-           and len(p['template'])<=5000 and p['minimum'] in (3,5,8,12,20),'Invalid policy or missing due date')
+           and all(0<len(p[k].strip())<=250 for k in ('strength','question','revision'))
+           and (not p['practice'] or (p['index'] and not p['delay'])) and len(p['template'])<=5000 and p['minimum'] in (3,5,8,12,20),'Invalid policy or missing due date')
     db.execute('INSERT OR REPLACE INTO policy VALUES(?,?)',(room,json.dumps(p)))
 
 
@@ -60,6 +62,8 @@ def submit(db,room,uid,stage,body,report,actor,now,p):
     key=(room,uid,stage)
     old=db.execute('SELECT 1 FROM papers WHERE room=? AND uid=? AND stage=?',key).fetchone()
     ensure(not old or (p['replace'] and stage!='final'),'This checkpoint is already submitted')
+    if old:
+        db.execute('''UPDATE withdrawals SET state='superseded' WHERE room=? AND uid=? AND stage=? AND state='pending' ''',(room,uid,stage))
     previous=db.execute('SELECT revision FROM receipts WHERE room=? AND uid=? AND stage=?',key).fetchone()
     db.execute('INSERT OR REPLACE INTO papers VALUES(?,?,?,?,?,?)',(*key,body,now,report))
     db.execute('INSERT OR REPLACE INTO receipts VALUES(?,?,?,?,?,?)',
@@ -74,6 +78,11 @@ def mark(db,room,target,grader,review,p):
     ensure(not p['released'],'Grades already released')
     prior=db.execute('SELECT grader FROM marks WHERE room=? AND uid=?',(room,target)).fetchall()
     ensure(p['graders']==1 or len(prior)<p['graders'] or grader in [r[0] for r in prior],'All grader slots filled')
+    other=db.execute('SELECT payload FROM marks WHERE room=? AND uid=? AND grader<>?',(room,target,grader)).fetchone()
+    if other and p['graders']>1:
+        last=json.loads(other[0])
+        ensure(last.get('weights',[25]*4)==review['weights'] and last.get('criteria')==review.get('criteria'),
+               'Use the same criteria and weights as the other graders')
     if p['graders']==1:
         db.execute('DELETE FROM marks WHERE room=? AND uid=?',(room,target))
     db.execute('INSERT OR REPLACE INTO marks VALUES(?,?,?,?)',(room,target,grader,json.dumps(review)))
@@ -164,7 +173,7 @@ def grade_pdf(stem,grade):
     y=792
     lines=[stem,'Score   '+str(grade['grade'])+' / 100','Unicode and media are preserved in the review JSON.']
     for i,g in enumerate(grade.get('reviews',[grade])):
-        lines.extend(['','Review '+str(i+1),str(g['rubric']),str(g.get('feedback',''))])
+        lines.extend(['','Review '+str(i+1),str(g['rubric']),'Weights '+str(g.get('weights',[25]*4)),str(g.get('feedback',''))])
         lines.extend('Paragraph '+str(n['index']+1)+'   '+n['message'] for n in g['notes'])
     for line in lines+['','Submitted text',grade['text']]:
         for row in wrap(line.encode('latin-1','replace').decode('latin-1'),80) or ['']:

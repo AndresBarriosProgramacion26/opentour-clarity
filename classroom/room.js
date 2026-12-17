@@ -61,20 +61,26 @@
     el('p','Set options before the first submission. All submissions stay in this classroom database. Class matching is optional and never creates a global index.',box);
     if(!room.papers.length){
       const controls={};
-      for(const [key,text] of Object.entries({blind:'Blind marking until release',replace:'Allow outline and draft replacements',delay:'Hold submitted reports until deadline',index:'Compare final papers in this room',quotes:'Exclude quotes',bibliography:'Exclude references',abstract:'Exclude abstract'})){
+      for(const [key,text] of Object.entries({blind:'Blind marking until release',replace:'Allow outline and draft replacements',delay:'Hold submitted reports until deadline',index:'Compare final papers in this room',practice:'Allow unsubmitted checks against class finals (requires class matching and immediate reports)',quotes:'Exclude quotes',bibliography:'Exclude references',abstract:'Exclude abstract'})){
         const input=el('input','',el('label',text+' ',box));
         input.type='checkbox';input.checked=p[key];controls[key]=input;
+      }
+      const prompts={};
+      for(const key of ['strength','question','revision']){
+        prompts[key]=el('input','',el('label','Peer review · '+key+' ',box));
+        prompts[key].value=p[key];prompts[key].maxLength=250;
       }
       const dept=el('input','',el('label','Department ',box));dept.value=p.department;
       const end=dateField('Due date in local time',p.due,box);
       const graders=selector('Required graders',[1,2,3],p.graders,box);
-      const coach=selector('Suggested coaching mode',['Off','Questions','Brainstorm','Examples','Proofread'],p.coach,box);
+      const coach=selector('Suggested coaching mode',['Off','Questions','Brainstorm','Examples','Revision','Proofread'],p.coach,box);
       const level=selector('Reading level',['Foundational','Standard','Advanced'],p.level,box);
       const size=selector('Minimum match in words',[3,5,8,12,20],p.minimum,box);
       const prompt=el('textarea','',el('label','Exclude this exact prompt',box));prompt.value=p.template;
       button('Save settings',()=>{
         const policy={due:seconds(end),department:dept.value,minimum:+size.value,template:prompt.value,
           graders:+graders.value,coach:coach.value,level:level.value};
+        for(const [k,v] of Object.entries(prompts))policy[k]=v.value;
         for(const [k,v] of Object.entries(controls))policy[k]=v.checked;
         return send('configure',{policy});
       },box);
@@ -97,6 +103,22 @@
     const scores=finals.map(p=>p.classMatch).filter(v=>typeof v==='number');
     const mean=scores.length?percent(scores.reduce((a,b)=>a+b)/scores.length):'—';
     el('h3','Submission hub');
+    const audit=el('details');
+    el('summary','Activity log and CSV',audit);
+    const query=el('input','',el('label','Search action, actor, paper or code ',audit));
+    query.maxLength=200;
+    const events=el('pre','',audit);
+    query.oninput=()=>{
+      events.textContent=room.audit.filter(item=>Object.values(item).join(' ').toLowerCase().includes(query.value.toLowerCase()))
+        .map(item=>[new Date(item.time*1000).toLocaleString(),item.action,item.actor,item.target,item.paper,item.blind?'blind':''].filter(Boolean).join(' · ')).join('\n');
+    };
+    query.oninput();
+    el('p','Preview of the latest 200 events. Export includes all matching events.',audit);
+    button('Export filtered log',async()=>{
+      const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'audit_csv',query:query.value})});
+      if(!res.ok)throw Error('Could not export the log.');
+      downloadFile('audit.csv',await res.blob());
+    },audit);
     el('p',room.papers.length+' checkpoints · '+finals.length+' finals · '+room.grades.length+' released grades · '+room.papers.filter(p=>p.report.includes('Flags: ')).length+' flagged · '+mean+' average class overlap');
     for(const [action,label,name] of [['csv','Activity CSV','activity.csv'],['archive','Download class ZIP','class.zip']]){
       button(label,async()=>{
@@ -174,6 +196,16 @@
     el('p',room.instructions||'No instructions yet.');
     if(room.warning)el('strong',room.warning);
     button('Refresh',()=>send('view'));
+    if(p.practice){
+      el('p','Private pre-checks are enabled. Other learners can check for overlap with class finals. Only a combined word count is returned.');
+      if(!room.teacher)button('Check draft without submitting',async()=>{
+        if(!confirm('Send this draft to the classroom server for a temporary check against other finals?'))return;
+        const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'practice_check',body:$('s').value})});
+        const result=await res.json();
+        if(!res.ok)throw Error(result.detail);
+        alert(result.matched+' of '+result.total+' eligible words match other finals. This check created no submission.');
+      });
+    }
     button('Sign out',()=>send('logout'));
     if(room.teacher){
       settings(room);
@@ -206,6 +238,16 @@
       cards.push([p,box]);
       if(p.paper){
         el('p','Paper ID · '+p.paper+' · Revision '+p.revision+' · Submitted by '+p.actor,box);
+        if(p.request)el('p','Deletion request · '+p.request,box);
+        if(!room.teacher&&!p.request&&!room.locked)button('Request deletion',()=>{
+          if(confirm('Ask an instructor to remove this checkpoint?'))return send('request_delete',{paper:p.paper});
+        },box);
+        if(room.teacher&&p.request==='pending'){
+          button('Approve deletion',()=>{
+            if(confirm('Permanently remove this submission and receipt? The audit record will remain.'))return send('approve_delete',{paper:p.paper});
+          },box);
+          button('Reject deletion',()=>send('reject_delete',{paper:p.paper}),box);
+        }
         button('Download receipt',()=>downloadFile('receipt-'+p.paper+'.json',JSON.stringify({
           paper:p.paper,stage:p.stage,revision:p.revision,submitted:new Date(p.stamp*1000).toISOString(),actor:p.actor
         },null,2)),box);
@@ -249,12 +291,12 @@
     if(room.assigned){
       el('h3','Anonymous peer review');
       el('pre',room.assigned);
-      const strength=field('One strength'),question=field('A question for the author'),revision=field('One specific revision');
+      const strength=field(p.strength),question=field(p.question),revision=field(p.revision);
       button('Send review once',()=>send('respond',{strength:strength.value,question:question.value,revision:revision.value}));
     }
     for(const response of room.received||[]){
       el('h3','Feedback from a peer');
-      for(const [label,value] of Object.entries(response))el('p',label+' — '+value);
+      for(const [label,value] of Object.entries(response))el('p',p[label]+' — '+value);
     }
   }
   send('view').catch(e=>el('p',e.message));

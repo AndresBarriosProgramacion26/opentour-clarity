@@ -11,9 +11,18 @@ const ClarityReview=(()=>{
     select.onchange=score;
     return select;
   });
+  function weights(){
+    const values=($('weights').value||'25,25,25,25').split(',').map(Number);
+    if(values.length!==4||values.some(x=>!Number.isInteger(x)||x<=0)||values.reduce((a,b)=>a+b,0)!==100)
+      throw Error('Enter four positive whole numbers totaling 100.');
+    return values;
+  }
+  $('weights').oninput=score;
   function score(){
+    let parts;
+    try{parts=weights();}catch(e){$('grade').textContent=e.message;return null;}
     const values=fields.map(f=>Number(f.value));
-    const grade=values.every(v=>v>0)?values.reduce((a,b)=>a+b,0)*100/16:null;
+    const grade=values.every(v=>v>0)?values.reduce((a,b,i)=>a+b*parts[i],0)/4:null;
     $('grade').textContent=grade===null?'Score all four criteria':grade+' / 100';
     return grade;
   }
@@ -59,7 +68,7 @@ const ClarityReview=(()=>{
   }
   function setVoice(data){
     audio=data;
-    $('voice').hidden=!audio;
+    $('voice').hidden=$('saveMedia').hidden=!audio;
     if(audio)$('voice').src=audio;else $('voice').removeAttribute('src');
   }
   function load(r){
@@ -68,6 +77,7 @@ const ClarityReview=(()=>{
       !r.notes.every(n=>Number.isInteger(n.index)&&typeof n.message==='string')||
       (r.audio&&!/^data:(?:audio|video)\/(webm|ogg|mp4)(;codecs=[\w.-]+)?;base64,[\w+/=]+$/i.test(r.audio)))throw Error('Invalid review');
     if(r.criteria)apply(r.criteria);
+    $('weights').value=(r.weights||[25,25,25,25]).join(',');
     frozen=r.text;selected=0;notes=r.notes.slice();
     fields.forEach((s,i)=>s.value=String(r.rubric[i]||0));
     $('feedback').value=r.feedback||'';
@@ -76,25 +86,30 @@ const ClarityReview=(()=>{
   }
   function freeze(text){
     if(frozen&&!confirm('Replace the current review, comments and audio?'))return false;
-    load({text,notes:[],rubric:[],feedback:frozen?'':$('feedback').value});
+    load({text,weights:weights(),notes:[],rubric:[],feedback:frozen?'':$('feedback').value});
     return true;
   }
   function value(){
     if(!frozen||recording)throw Error('Freeze a draft and finish recording first.');
-    return {text:frozen,criteria:criteria.slice(),notes,rubric:fields.map(f=>Number(f.value)),grade:score(),audio,feedback:$('feedback').value};
+    return {text:frozen,weights:weights(),criteria:criteria.slice(),notes,rubric:fields.map(f=>Number(f.value)),grade:score(),audio,feedback:$('feedback').value};
   }
   const safe=fn=>async()=>{try{await fn();}catch(e){$('reviewStatus').textContent=e.message;}};
   $('applyLabels').onclick=safe(()=>apply($('criteria').value.split('\n').map(x=>x.trim())));
   $('saveSet').onclick=safe(()=>{
     apply($('criteria').value.split('\n').map(x=>x.trim()));
-    downloadFile('feedback-set.json',JSON.stringify({criteria,marks}));
+    downloadFile('feedback-set.json',JSON.stringify({criteria,marks,weights:weights()}));
   });
   $('readSet').onchange=safe(async()=>{
     const file=$('readSet').files[0];
     if(!file||file.size>100000)throw Error('Choose a small JSON set.');
     const data=JSON.parse(await file.text());
     if(!Array.isArray(data.marks)||data.marks.length>100||data.marks.some(x=>typeof x!=='string'||x.length>500))throw Error('Invalid set');
-    apply(data.criteria);marks.length=0;$('bank').replaceChildren();data.marks.forEach(mark);
+    apply(data.criteria);$('weights').value=(data.weights||[25,25,25,25]).join(',');score();marks.length=0;$('bank').replaceChildren();data.marks.forEach(mark);
+  });
+  $('saveMedia').onclick=safe(()=>{
+    if(!audio)return;
+    const link=node('a','');
+    link.download='feedback.'+audio.split(';')[0].split('/')[1];link.href=audio;link.click();
   });
   $('speak').onclick=safe(()=>{
     if(!window.speechSynthesis)throw Error('Speech is unavailable.');
@@ -136,19 +151,40 @@ const ClarityReview=(()=>{
   });
   $('stop').onclick=()=>{if(recording?.state==='recording')recording.stop();};
   $('erase').onclick=()=>setVoice('');
+  let conversation=[],chatVersion=0;
+  function clearChat(){
+    chatVersion++;conversation=[];$('ask').value=$('questions').textContent='';
+  }
+  $('skill').onchange=$('level').onchange=$('clearChat').onclick=clearChat;
   function coach(){
+    clearChat();
     const list=advice(input.value);
+    $('issues').replaceChildren();
+    const pattern=/\b([a-z]+)\s+\1\b|\b(?:teh|recieve|seperate|definately|occured)\b|\b(?:they|we|you) (?:is|was|has)\b|\b(?:she|he|it) (?:are|have)\b/gi;
+    let count=0;
+    for(const m of input.value.matchAll(pattern)){
+      if(++count>30)break;
+      const link=node('button','');
+      link.append(node('mark',m[0]),' · '+(m.index+1));
+      link.onclick=()=>{input.focus();input.setSelectionRange(m.index,m.index+m[0].length);};
+      $('issues').append(link);
+    }
     $('advice').replaceChildren(...list.map(t=>node('li',t)));
     $('questions').textContent='';$('patterns').textContent='';
   }
   input.addEventListener('input',coach);
   $('guide').onclick=async()=>{
-    const before=input.value;
+    const before=input.value,question=$('ask').value.trim(),id=chatVersion;
+    $('guide').disabled=true;
     try {
       $('questions').textContent='Asking the local model…';
-      const data=await local('coach',{text:before,mode:$('skill').value,level:$('level').value});
-      if(input.value===before)$('questions').textContent=data.questions;
-    }catch(e){$('questions').textContent=e.message;}
+      const data=await local('coach',{text:before,mode:$('skill').value,level:$('level').value,question,history:conversation.slice(-2)});
+      if(id!==chatVersion||input.value!==before)return;
+      conversation.push({question,reply:data.questions.slice(0,1800)});
+      conversation=conversation.slice(-5);$('ask').value='';
+      $('questions').textContent=conversation.map(x=>(x.question||'Review my draft')+'\n'+x.reply).join('\n\n');
+    }catch(e){if(id===chatVersion)$('questions').textContent=e.message;}
+    finally{$('guide').disabled=$('skill').disabled&&$('skill').value==='Off';}
   };
   $('analyze').onclick=()=>$('patterns').textContent=contrast($('baseline').value,input.value,$('lang').value,...meta);
   ['oldDoc','newDoc'].forEach((id,i)=>{

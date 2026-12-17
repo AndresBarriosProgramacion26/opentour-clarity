@@ -19,3 +19,13 @@ const cut=compare(manuscript,[manuscript],3,false,'en',true,{abstract:true,templ
 assert.equal(cut.total,4);
 assert.equal(cut.matched,3);
 assert.equal(compare('one two X Y three four',['one two three four'],3,false,'en',false,{template:'X Y'}).matched,0);
+
+const {similarPassages}=require('../discovery');
+const related=similarPassages('Trees cool nearby streets with shade.',[
+  {name:'a',text:'The street was busy.'},{name:'b',text:'Shade from nearby trees can cool streets.'}
+]);
+assert.equal(related.rows.length,1);
+assert.equal(related.rows[0].name,'b');
+assert.ok(related.rows[0].cosine>0&&related.rows[0].cosine<=1);
+assert.throws(()=>similarPassages('nothing here',[]));
+console.log('Browser passage retrieval passed');

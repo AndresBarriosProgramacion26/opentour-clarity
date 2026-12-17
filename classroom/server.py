@@ -4,7 +4,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
-from . import lti, policy
+from . import lti, policy, activity
 from fastapi.responses import Response
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -13,7 +13,7 @@ DB=HOME/'classroom.db'
 ORIGIN=os.environ.get('CLARITY_ORIGIN','http://127.0.0.1:8787').rstrip('/')
 COOKIE='clarity_class'
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
-STATIC={'app.js','languages.js','metric.js','writing.js','style.css','checker.js','coach.js','review.js','workspace.js'}
+STATIC={'app.js','languages.js','metric.js','writing.js','style.css','checker.js','coach.js','review.js','workspace.js','discovery.js'}
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,room TEXT,uid TEXT,teacher INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS launches(state TEXT PRIMARY KEY, nonce TEXT, expires INTEGER);
@@ -30,7 +30,7 @@ def connection():
     db=sqlite3.connect(DB,timeout=10)
     db.row_factory=sqlite3.Row
     try:
-        db.executescript(SCHEMA+policy.SCHEMA)
+        db.executescript(SCHEMA+policy.SCHEMA+activity.SCHEMA)
         for old in db.execute("SELECT DISTINCT room,uid FROM papers EXCEPT SELECT room,uid FROM members"):
             policy.member(db,*old)
         db.commit()
@@ -125,7 +125,9 @@ async def launch(request: Request):
     except Exception:
         raise HTTPException(403,'Invalid or expired LMS launch')
     with connection() as db:
-        return logged_in(session(db,*identity))
+        token=session(db,*identity)
+        activity.record(db,dict(room=identity[0],uid=identity[1],teacher=identity[2]),'lti_launch')
+        return logged_in(token)
 
 
 @app.get('/jwks')
@@ -160,7 +162,7 @@ def snapshot(db,room,uid,teacher):
           WHERE v.room=? AND v.reviewer=? AND p.stage='final' AND v.response IS NULL""",(room,uid)).fetchone()
         r['assigned']=assigned[0] if assigned else None
         r['received']=[json.loads(x[0]) for x in db.execute('SELECT response FROM reviews WHERE room=? AND author=? AND response IS NOT NULL',(room,uid))]
-    return policy.decorate(db,r,room,uid,teacher)
+    return activity.attach(db,policy.decorate(db,r,room,uid,teacher),room,teacher)
 
 
 def action(db,user,d):
@@ -170,6 +172,8 @@ def action(db,user,d):
     if op=='view':
         return
     p=policy.settings(db,room)
+    if op in ('request_delete','reject_delete','approve_delete'):
+        return activity.withdraw(db,user,d)
     if op in ('submit','on_behalf'):
         require(bool(teacher)==(op=='on_behalf') and not r['locked'])
         target=policy.identify(db,room,field(d,'uid'),p) if teacher else uid
@@ -177,7 +181,10 @@ def action(db,user,d):
         require(stage in ['outline','draft','final'],'Invalid checkpoint',400)
         policy.submit(db,room,target,stage,field(d,'body',100000),field(d,'report',3000),
                       'instructor' if teacher else 'student',now(),p)
+        receipt=db.execute('SELECT paper FROM receipts WHERE room=? AND uid=? AND stage=?',(room,target,stage)).fetchone()
+        activity.record(db,user,op,target,receipt[0])
     elif op=='respond':
+        activity.record(db,user,op)
         require(not teacher)
         result={key:field(d,key,2000) for key in ['strength','question','revision']}
         changed=db.execute('UPDATE reviews SET response=? WHERE room=? AND reviewer=? AND response IS NULL',
@@ -185,6 +192,8 @@ def action(db,user,d):
         require(changed==1)
     else:
         require(teacher)
+        if op not in ('grade','extend'):
+            activity.record(db,user,op)
         if op=='batch':
             items=d.get('items')
             require(isinstance(items,list) and 1<=len(items)<=100 and all(isinstance(i,dict) for i in items),'Select 1–100 papers',400)
@@ -197,6 +206,7 @@ def action(db,user,d):
             policy.release(db,room,p)
         elif op=='extend':
             target=policy.identify(db,room,field(d,'uid'),p)
+            activity.record(db,user,op,target)
             end=d.get('end')
             require(not r['locked'] and p['due'] and type(end)==int and max(now(),p['due'])<end<32503680000,'Choose a later deadline for an open, dated assignment',400)
             db.execute("UPDATE members SET extension=MAX(extension,?) WHERE room=? AND uid=?",(end,room,target))
@@ -218,7 +228,12 @@ def action(db,user,d):
             require(isinstance(scores,list) and len(scores)==4 and all(type(x)==int and 1<=x<=4 for x in scores),'Score all four criteria',400)
             require(isinstance(review.get('notes'),list) and all(isinstance(n,dict) and isinstance(n.get('message'),str) and type(n.get('index'))==int for n in review['notes']),'Invalid comments',400)
             require(isinstance(review.get('audio',''),str) and re.fullmatch(r'(?:data:(?:audio|video)/(?:webm|ogg|mp4);base64,[a-zA-Z0-9+/=]+)?',review.get('audio','')),'Invalid audio',400)
-            review['grade']=sum(scores)*100/16
+            weights=review.get('weights',[25]*4)
+            require(isinstance(weights,list) and len(weights)==4 and all(type(x)==int and 0<x<=100 for x in weights)
+                    and sum(weights)==100,'Criterion weights must total 100',400)
+            review['grade']=sum(x*w for x,w in zip(scores,weights))/4
+            review['weights']=weights
+            activity.record(db,user,op,target)
             if 'criteria' in review:
                 require(isinstance(review['criteria'],list) and len(review['criteria'])==4 and all(isinstance(x,str) and 0<len(x.strip())<=80 for x in review['criteria']),'Invalid rubric labels',400)
             review.pop('reviews',None)
@@ -246,10 +261,28 @@ async def perform(request:Request):
         user=db.execute('SELECT * FROM sessions WHERE token=? AND expires>?',(digest(token),now())).fetchone()
         require(user,'Launch from your LMS or enter your private classroom key',401)
         if data.get('op')=='join':
+            activity.record(db,user,'join')
             return logged_in(token)
         if data.get('op')=='logout':
+            activity.record(db,user,'logout')
             db.execute('DELETE FROM sessions WHERE token=?',(digest(token),))
             return {'signedOut':True}
+        if data.get('op')=='practice_check':
+            require(not user['teacher'])
+            p=policy.settings(db,user['room'])
+            require(p['practice'],'Private pre-checks are disabled')
+            body=field(data,'body',50000)
+            keys,total=policy.fingerprints(body,p)
+            require(total>=p['minimum'],'Add more eligible words',400)
+            peers=db.execute("SELECT count(*) FROM papers WHERE room=? AND uid<>? AND stage='final'",(user['room'],user['uid'])).fetchone()[0]
+            require(peers>=3,'At least three other finals are needed for this check',409)
+            shared=set()
+            for row in db.execute("SELECT body FROM papers WHERE room=? AND uid<>? AND stage='final'",(user['room'],user['uid'])):
+                source,_=policy.fingerprints(row[0],p)
+                for key in source.keys() & keys.keys():
+                    for i in keys[key]:
+                        shared.update(range(i,i+p['minimum']))
+            return dict(total=total,matched=len(shared))
         if data.get('op')=='extract':
             require(ORIGIN=='http://127.0.0.1:8787' and not os.environ.get('CLARITY_LTI'),'Use the private document server for this file.')
             from local.extra import extract
@@ -262,8 +295,15 @@ async def perform(request:Request):
             policy_options=policy.settings(db,user['room'])
             require(policy_options['coach']!='Off','Coaching disabled by instructor.')
             prompt=field(data,'text',8000)
+        elif data.get('op')=='audit_csv':
+            require(user['teacher'])
+            query=data.get('query','')
+            require(isinstance(query,str) and len(query)<=200,'Use a shorter filter',400)
+            activity.record(db,user,'audit_csv')
+            return Response(activity.export(db,user['room'],query),media_type='text/csv')
         elif data.get('op') in ('csv','archive'):
             require(user['teacher'])
+            activity.record(db,user,data['op'])
             zipped=data['op']=='archive'
             state=snapshot(db,user['room'],user['uid'],True)
             return Response(policy.archive(state,zipped),media_type='application/zip' if zipped else 'text/csv')
@@ -273,7 +313,7 @@ async def perform(request:Request):
         from local.extra import coach
         from fastapi.concurrency import run_in_threadpool
         try:
-            return await run_in_threadpool(coach,prompt,policy_options['coach'],policy_options['level'])
+            return await run_in_threadpool(coach,prompt,policy_options['coach'],policy_options['level'],data.get('question',''),data.get('history'))
         except ValueError as e:
             raise HTTPException(400,str(e))
     warning=''

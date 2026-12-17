@@ -56,3 +56,13 @@ Generate a unique RSA private key offline, keep it outside the repository and re
 Use only trusted exact HTTPS endpoints. The platform must supply a context, resource link, membership role, and the AGS endpoint claim with lineitem and score scope. Grades are sent on explicit return. A failed score remains pending for manual retry. Check the gradebook before retrying after a timeout. Verify token audience, launch claims, role mapping, grading policy, privacy terms and deletion procedures in the school sandbox before any use with real people.
 
 [Launch specification](https://www.imsglobal.org/spec/lti/v1p3) · [Assignment and Grade Services](https://www.imsglobal.org/spec/lti-ags/v2p0)
+
+## Optional grade sync worker
+
+The command below lists counts for a single room with an existing gradebook line. Replace ROOM_ID with the assignment identifier from the database owner’s private dashboard. Configure the same LTI registration as the server. Without --apply, the worker sends nothing.
+
+~~~sh
+python -m classroom.sync --room ROOM_ID
+~~~
+
+After sandbox verification and institutional authorization, the administrator can schedule the command with --apply using a system scheduler. It sends up to 20 pending, released grades by default, including batch marks. The --limit range is 1–100. Run one worker at a time. Each request holds a database write lock. Failures stay pending and produce a nonzero exit. If a network interruption occurs after remote acceptance, the next run may resubmit the score. Verify the platform’s behavior in a sandbox before enabling retries. The worker records outcomes in the room activity log. No schedule is installed by the app.

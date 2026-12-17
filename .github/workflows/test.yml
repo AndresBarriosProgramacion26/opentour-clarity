@@ -33,6 +33,8 @@ jobs:
           .venv/bin/python tests/local_test.py
           .venv/bin/python tests/http_test.py
           .venv/bin/python tests/workflows_test.py
+          .venv/bin/python tests/privacy_test.py
+          .venv/bin/python tests/retrieval_test.py
       - name: Exercise desktop and phone layouts in Chromium
         run: |
           .venv/bin/python -m pip install 'playwright>=1.52,<2'
