@@ -21,12 +21,18 @@ jobs:
           node test.js
           node tests/languages.js
           node tests/studio.js
+          node tests/features.js
+          node --check classroom/room.js
+          node --check extension/background.js
+          node --check extension/panel.js
+          python tools/extension.py
       - name: Test private library and synthetic classifiers
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -r local/requirements.txt
+          .venv/bin/python -m pip install -r local/requirements.txt -r classroom/requirements.txt
           .venv/bin/python tests/local_test.py
           .venv/bin/python tests/http_test.py
+          .venv/bin/python tests/classroom_test.py
       - name: Test optional source converters
         run: |
           echo '<html><body>Library example</body></html>' > sample.html

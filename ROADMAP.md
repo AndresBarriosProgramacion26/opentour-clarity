@@ -1,9 +1,8 @@
-# Research and engineering roadmap
+# Open validation work
 
-- [x] Locale-aware tokenization, independent source scores and optional English matching
-- [x] Local SQLite library and opt-in classifier training
-- [ ] Expand reviewed native-language tests beyond 13 fixtures
-- [ ] Benchmark translated matches with aligned, openly licensed passages
-- [ ] Publish independent error rates by language, topic and proficiency before any claims of AI detection accuracy
-- [ ] Support accessible PDF and DOCX text extraction
-- [ ] Design authenticated classroom roles with separate private storage and deletion controls
+- Test Chrome selection behavior in Google Docs and Word Online, including keyboard-only access.
+- Verify voice recording, printing and exported feedback in Android and desktop browsers.
+- Benchmark library candidate recall, bibliography boundaries, translated matching and native-language segmentation.
+- Audit classifier false positives across topics, languages and proficiency levels.
+- Run an institutional security and privacy review before real submissions.
+- Validate LTI launches and grade passback separately in Canvas, Moodle, Blackboard and Brightspace sandboxes.

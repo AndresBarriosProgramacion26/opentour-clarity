@@ -11,7 +11,7 @@ python local/server.py
 
 Visit http://127.0.0.1:8765 and select English. Search for “shade” in the local library and add the example to a comparison. Stop with Ctrl+C. The single-user server binds to loopback and checks the exact host and POST origin. Run it only on a trusted device. Records live unencrypted in ~/.opentour-clarity/library.db. Deleting that file with the server stopped resets the library.
 
-Import a JSON array following [sample.json](../local/sample.json). Use one authorized passage per record, up to 250,000 characters. Fields are lang, kind (web, journal or paper), title and body. Reimporting the same language, kind and title replaces that record. Lookup uses the first eight search terms and returns up to eight results. FTS word boundaries differ from browser segmentation, especially for unspaced scripts.
+Import a JSON array following [sample.json](../local/sample.json). Use one authorized passage per record, up to 250,000 characters. Fields are lang, kind (web, book, journal or paper), title, body and optional url. Reimporting the same language, kind and title replaces that record. Lookup uses the first eight search terms and returns up to eight results. FTS word boundaries differ from browser segmentation, especially for unspaced scripts.
 
 Optional conversion commands in a shell with redirection support (on Windows use cmd.exe). Java 17+ JDK extracts text from saved HTML. Inspect the output for navigation and other noise. PHP 8.1+ converts UTF-8 CSV with the header lang,kind,title,body to JSON.
 
@@ -54,3 +54,15 @@ python local/server.py
 Change en to es, ja, ar, de, nl, tr, fr or el for other writing models. Use a draft of 400–50,000 characters and select the correct model language. The new weights replace the matching JSON in ~/.opentour-clarity on successful training. Artifacts include character fragments and must remain private.
 
 The model uses character TF-IDF and logistic regression. Training prints a confusion matrix (true classes in rows) and balanced accuracy on the supplied test split. The 0–1 output is uncalibrated. Synthetic pipeline tests do not measure authorship accuracy. Evaluate on independent, representative samples before research use. Topic leakage, editing and language background can cause false positives. No bypass detection or disciplinary use.
+
+## Matching, metadata and coaching
+
+Install local/requirements.txt with pip before parsing documents. Back up existing library.db before the first run. Older source tables migrate to include books. The optional scan selects up to 24 candidates from the current language using up to 160 sampled word pairs. Then the browser performs exact matching. This can miss sources, especially for scripts without spaces. A blank result does not establish originality.
+
+In **Find published sources**, send a short, non-sensitive query to Europe PMC, Google Books or English Wikipedia. Select individual results to add them. Only abstract, description or introduction excerpts of at most 18,000 characters are compared. Availability, rights, quotas and key requirements depend on the provider. A linked excerpt adds the passage you supply without retrieving arbitrary URLs.
+
+For metadata, select previous and current trusted documents under Draft coach. The local server reads DOCX paragraphs and text-based PDFs, up to 4 MB and 80 PDF pages. Scanned pages, tables and complex layouts can lose content. A change of 35% in mean sentence length or mean word length is a descriptive prompt only. File timestamps and author fields can change during export. Do not use these checks to infer identity or contract cheating.
+
+To request optional guided revision questions, run Ollama locally with qwen2.5:3b installed. Press the AI questions button to send up to 8,000 characters to the local model. Review its suggestions critically. No cloud model is configured.
+
+The AI lab splits text into roughly 800-character windows. It reports the fraction of **assessed characters** in windows where the model score is at least 0.5. Windows with fewer than 30 recognized features are omitted and assessed length is displayed. This fraction is neither an estimated probability of authorship nor a reliable measure of how much text was AI-generated.

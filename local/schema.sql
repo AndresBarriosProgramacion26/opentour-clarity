@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS sources (
  id INTEGER PRIMARY KEY,
  lang TEXT NOT NULL,
- kind TEXT NOT NULL CHECK(kind IN ('web','journal','paper')),
+ kind TEXT NOT NULL CHECK(kind IN ('web','journal','paper','book')),
  title TEXT NOT NULL,
  body TEXT NOT NULL,
  UNIQUE(lang,kind,title)
@@ -16,4 +16,8 @@ CREATE TRIGGER IF NOT EXISTS drop_source AFTER DELETE ON sources BEGIN
 END;
 CREATE TRIGGER IF NOT EXISTS edit_source AFTER UPDATE ON sources BEGIN
  UPDATE lookup SET title=new.title,body=new.body WHERE rowid=new.id;
+END;
+CREATE TABLE IF NOT EXISTS metadata(id INTEGER PRIMARY KEY,url TEXT,category TEXT);
+CREATE TRIGGER IF NOT EXISTS remove_metadata AFTER DELETE ON sources BEGIN
+ DELETE FROM metadata WHERE id=old.id;
 END;

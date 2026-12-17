@@ -23,3 +23,17 @@ textarea{display:block;resize:vertical;width:100%;margin:12px 0;min-height:130px
 footer{font-size:13px;color:#5c5d74;padding:12px 0 40px}.editor,.rail{min-width:0}
 @media(max-width:800px){.layout{display:flex;flex-direction:column;gap:0}.editor,.rail{display:contents}#historyPanel{order:5}nav{gap:12px;flex-wrap:wrap}section{padding:16px}.line{display:grid;grid-template-columns:1fr}.line select{width:100%}.intro{padding:22px 0}#s{min-height:170px}.row{gap:8px}#workspace{scroll-margin:12px}}
 @media print{header,.intro,.editor,.rail>section:not(#report),button,footer{display:none!important}.layout,.rail,#report{display:block}#report{border:0}mark{print-color-adjust:exact;text-decoration:underline}body{background:white}}
+source-metric{display:block;border-top:1px solid #e1dff0;padding:14px 0}
+#passages a{font-size:12px;vertical-align:super}
+#bank{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#bank button{background:#f4f0ff;border-radius:24px}
+#paper article{white-space:pre-wrap;margin:10px 0;padding:14px;border:1px solid #dedeea;border-radius:8px}
+#paper article.selected{border-color:#5845b4;background:#faf9ff}
+#paper article span{display:block;background:#fff2bd;padding:6px;margin:8px 0;color:#5e3c12}
+#rubric label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#rubric select{width:55%}audio{max-width:100%}
+#patterns,#questions{color:#3f387a;font:inherit;white-space:pre-wrap}
+#classroom{margin-top:20px;border-top:4px solid #129a87}
+#classroom textarea{min-height:78px}
+#classroom button{margin-right:6px}
+#classroom article{padding:16px 0;border-bottom:1px solid #e1dff0}

@@ -29,9 +29,9 @@ function overlap(a,b) {
   return 100 * common / (a.size + b.size - common || 1);
 }
 
-function compare(text, refs, n=5, excludeQuotes=false, language='en') {
+function compare(text, refs, n=5, excludeQuotes=false, language='en', bibliography=false) {
   if (!Number.isInteger(n) || n < 1) throw RangeError('Invalid phrase length');
-  const list = tokens(text,language), covered = new Set(), spans = [];
+  const list = tokens(text,language), covered = new Set(), spans = [], attribution = [];
   if (excludeQuotes) {
     let i = 0;
     for (const m of text.matchAll(/"[^"]*"|“[^”]*”|«[^»]*»|「[^」]*」|『[^』]*』/gu)) {
@@ -41,25 +41,32 @@ function compare(text, refs, n=5, excludeQuotes=false, language='en') {
       }
     }
   }
+  if (bibliography) {
+    const start = text.search(/^[ \t]*(?:#{1,6}\s*)?(references|bibliography|works cited|sources cited|referencias|bibliographie|参考文献|संदर्भ|المراجع)\s*[:：]?[ \t]*\r?$/imu);
+    if (start>=0) for (const t of list) if(t.start>=start) t.skip=true;
+  }
+  const origin=list.map(()=>[]);
   const total = list.filter(t => !t.skip).length;
   const vocab = phrases(list,1), pairs = phrases(list,2);
-  const sources = refs.map(ref => {
+  const sources = refs.map((ref,id) => {
     const words = tokens(ref,language), keys = phrases(words,n), hits = new Set();
     for (let i=0; i+n<=list.length; i++) {
       const part = list.slice(i,i+n);
       if (part.some(t=>t.skip) || !keys.has(part.map(t=>t.word).join(' '))) continue;
       for (let j=i; j<i+n; j++) { hits.add(j); covered.add(j); }
     }
+    for (const index of hits) origin[index].push(id);
     return {exact:100*hits.size/(total||1), vocabulary:overlap(vocab,phrases(words,1)),
       bigram:overlap(pairs,phrases(words,2))};
   });
   for (let i=0; i<list.length; i++) {
     if (!covered.has(i)) continue;
     const start = list[i].start;
-    while (covered.has(i+1)) i++;
+    while (covered.has(i+1) && origin[i].join()===origin[i+1].join()) i++;
+    attribution.push(origin[i]);
     spans.push([start,list[i].end]);
   }
   return {score:100*covered.size/(total||1), total, matched:covered.size,
-    excluded:list.length-total, spans, sources, language, n, excludeQuotes};
+    excluded:list.length-total, spans, attribution, bibliography, sources, language, n, excludeQuotes};
 }
 if (typeof module !== 'undefined') module.exports = { compare, tokens };

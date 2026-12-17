@@ -22,6 +22,8 @@ with tempfile.TemporaryDirectory() as d:
               for k,word in enumerate(('mountain valley river forest field ','comet planet rocket orbit telescope '))]
         train.train(rows,lang,para)
         assert server.classify(rows[0]['text'],lang,para)['score']<0.5
+        assert server.classify(rows[0]['text'],lang,para)['flagged']==0
+        assert server.classify(rows[1]['text'],lang,para)['flagged']==1
         assert server.classify(rows[1]['text'],lang,para)['score']>0.5
     try:
         train.train(rows+rows[:1],lang)
@@ -29,3 +31,31 @@ with tempfile.TemporaryDirectory() as d:
     except ValueError:
         pass
 print('Library and synthetic model plumbing passed. No accuracy claims.')
+
+from extra import candidates,discovery
+from unittest.mock import patch
+import io
+ingest(db,[dict(title='Example',lang='en',kind='book',url='https://example.org',body='Here is an extended text from the archive today')])
+match=candidates(db,'en','Here is an extended text from the archive today',5)
+assert match[0]['category']=='book' and match[0]['url']=='https://example.org'
+for provider,payload in [
+    ('book',{'items':[{'id':'id','volumeInfo':{'title':'Title','description':'<i>Test</i>'}}]}),
+    ('web',{'query':{'pages':{'1':{'pageid':1,'title':'Title','extract':'Test'}}}}),
+    ('journal',{'resultList':{'result':[{'source':'MED','id':'1','title':'Title','abstractText':'Test'}]}})]:
+    with patch('urllib.request.urlopen',return_value=io.BytesIO(json.dumps(payload).encode())):
+        assert discovery(provider,'query')['rows'][0]['body'].strip()=='Test'
+print('Local candidate search and mocked public source response checks passed')
+
+import sqlite3
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/'old.db'
+    legacy=sqlite3.connect(path)
+    legacy.executescript((server.HERE/'schema.sql').read_text().replace(",'book'",""))
+    ingest(legacy,sample)
+    legacy.close()
+    upgraded=connect(path)
+    assert search(upgraded,'en','trees')
+    ingest(upgraded,[dict(sample[0],kind='book')])
+    assert len(search(upgraded,'en','trees'))==2
+    upgraded.close()
+print('Legacy catalog migration passed')

@@ -165,3 +165,9 @@ __pycache__/
 .venv/
 private/
 *.jsonl
+
+# Private classroom registration and keys
+*.pem
+*.key
+classroom/registration*.json
+dist/

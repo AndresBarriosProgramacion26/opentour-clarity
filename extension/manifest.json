@@ -1,0 +1,10 @@
+{
+ "manifest_version":3,
+ "name":"OpenTour Clarity • Draft coach",
+ "version":"1.0.0",
+ "minimum_chrome_version":"116",
+ "permissions":["sidePanel","contextMenus"],
+ "action":{"default_title":"Open Clarity beside your document"},
+ "background":{"service_worker":"background.js"},
+ "side_panel":{"default_path":"index.html"}
+}

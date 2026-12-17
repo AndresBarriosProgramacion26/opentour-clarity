@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {compare,tokens}=require('../checker');
+global.tokens=tokens;
+const {advice,contrast}=require('../coach');
+const example='A B C D E F\nReferences\nG H I J K';
+let result=compare(example,['A B C D','C D E F','G H I J K'],3,false,'en',true);
+assert.equal(result.total,6);
+assert.equal(result.matched,6);
+assert.deepEqual(result.attribution,[[0],[0,1],[1]]);
+assert.equal(compare(example,['A B C D'],5).matched,0);
+assert.equal(compare('“a b c” d e f',['a b c d e f'],3,true).matched,3);
+assert.equal(compare('We discuss references in the paper',['in the paper'],3,false,'en',true).matched,3);
+assert.ok(advice('“Here is a longer quotation”').some(x=>x.includes('attribution')));
+assert.ok(advice('My citation [12]').some(x=>x.includes('reference list')));
+assert.match(contrast('a b c. '.repeat(20),'a b c d e f. '.repeat(10),'en',{author:'A'},{author:'B'}),/author changed/);
+console.log('Source attribution, filters, coaching and style checks passed');

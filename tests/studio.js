@@ -5,8 +5,8 @@ class Element {
   constructor(){ this.value=''; this.children=[]; this.events={}; }
   append(...nodes){this.children.push(...nodes);}
   add(item){this.append(item);}
-  addEventListener(event,fn){this.events[event]=fn;}
-  dispatchEvent(e){this['on'+e.type]?.();this.events[e.type]?.();}
+  addEventListener(event,fn){(this.events[event]??=[]).push(fn);}
+  dispatchEvent(e){this['on'+e.type]?.();for(const f of this.events[e.type]||[])f();}
   replaceChildren(...nodes){this.children=nodes;}
   scrollIntoView(){}
   click(){return this.onclick();}
@@ -39,5 +39,13 @@ for(const [,src] of html.matchAll(/<script src="(.*?)"/g)) vm.runInContext(fs.re
   assert.equal(e.passages.children[1].textContent,e.r.value);
   await e.ai.click();
   assert.match(e.signal.textContent,/local/);
+  e.freeze.click();
+  e.bank.children[0].click();
+  assert.equal(e.paper.children[0].children.length,1);
+  for(const label of e.rubric.children)label.children[0].value='3';
+  assert.equal(vm.runInContext('ClarityReview.value().grade',ctx),75);
+  e.s.value='They is happy today.';
+  e.s.dispatchEvent(new Event('input'));
+  assert.equal(e.advice.children.length,1);
   console.log('Studio integration checks passed');
 })().catch(error=>{ console.error(error); process.exitCode=1; });

@@ -21,7 +21,7 @@ function reset(message='Run a new comparison to update your report.') {
   $('passages').replaceChildren();
   $('save').disabled = true;
 }
-for (const key of ['s','r','quotes','length','lang','mode','title']) $(key).oninput = () => reset();
+for (const key of ['s','r','quotes','length','lang','mode','title','bib','autoScan']) $(key).oninput = () => reset();
 for (const id of ['sf','rf']) {
   $(id).onchange = async () => {
     reset();
@@ -80,7 +80,7 @@ $('check').onclick = async () => {
   const originalLang=$('lang').value, english=$('mode').value==='english';
   const lang=english?'en':originalLang;
   let s=$('s').value;
-  if (!s.trim() || !refs.some(x=>tokens(x,lang).length>=n)) {
+  if (!s.trim() || (!$("autoScan").checked && !refs.some(x=>tokens(x,lang).length>=n))) {
     $('status').textContent='Add your draft and a source of at least '+n+' words.';
     return;
   }
@@ -93,7 +93,22 @@ $('check').onclick = async () => {
     if (request!==version) return;
   }
   $('status').textContent='';
-  const result=compare(s,refs,n,$('quotes').checked,lang);
+  if ($('autoScan').checked) {
+    try {
+      const {rows}=await local('scan',{lang,text:s,n});
+      if(request!==version) return;
+      for (const row of rows) {
+        entries.push({name:row.title,url:row.url,text:row.body});
+        refs.push(row.body);
+      }
+      $('status').textContent=rows.length+' local candidates checked (maximum 24).';
+    } catch(e){$('status').textContent=e.message;return;}
+  }
+  if(!refs.some(x=>tokens(x,lang).length>=n)) {
+    $('status').textContent='No comparable sources found. Add a reference or change the filters.';
+    return;
+  }
+  const result=compare(s,refs,n,$('quotes').checked,lang,$('bib').checked);
   if (result.total<n) { $('status').textContent='Use at least '+n+' eligible words in your draft.'; return; }
   $('reportTitle').textContent=[$('title').value,english?'English translation':''].filter(Boolean).join(' · ');
   $('score').textContent = percent(result.score);
@@ -102,14 +117,33 @@ $('check').onclick = async () => {
   result.sources.forEach((item,i)=>{
     item.name=entries[i].name;
     const row=document.createElement('source-metric');
-    row.show(item.name,item);
+    row.id='source-'+i;
+    row.show((i+1)+'. '+item.name,item);
+    if (/^https?:\/\//i.test(entries[i].url||'')) {
+      const link=document.createElement('a');
+      link.href=item.url=entries[i].url;
+      link.rel='noopener noreferrer';
+      link.target='_blank';
+      link.textContent='Open source ↗';
+      row.append(link);
+    }
+    const excerpt=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent='View comparison text';
+    excerpt.append(summary,entries[i].text);
+    row.append(excerpt);
     $('sources').append(row);
   });
   let pos = 0;
-  for (const [start,end] of result.spans) {
+  for (const [k,[start,end]] of result.spans.entries()) {
     const mark = document.createElement('mark');
     mark.textContent = s.slice(start,end);
     $('passages').append(s.slice(pos,start),mark);
+    for(const i of result.attribution[k]){
+      const cite=document.createElement('a');
+      cite.href='#source-'+i;
+      cite.textContent='['+(i+1)+']';
+      $('passages').append(cite);
+    }
     pos = end;
   }
   $('passages').append(s.slice(pos));
@@ -138,6 +172,7 @@ $('example').onclick = () => {
   $('s').value='Urban trees cool nearby streets by providing shade. Our study also measures humidity at noon.';
   $('lang').value='en';
   $('length').value='5';
+  $('autoScan').checked=false;
   $('title').value='Urban shade';
   $('mode').value='same';
   $('mode').onchange();
@@ -146,18 +181,22 @@ $('example').onclick = () => {
   $('s').dispatchEvent(new Event('input'));
   $('check').click();
 };
-$('search').onclick=async()=>{
-  const box=$('library');
+$('search').onclick=()=>findSources(false);
+$('discover').onclick=()=>findSources(true);
+async function findSources(external){
+  const box=$(external?'found':'library');
   box.textContent='Searching…';
   try {
     const lang=$('mode').value==='english'?'en':$('lang').value;
-    const data=await local('search',{query:$('query').value,lang});
+    const data=external
+      ?await local('discover',{query:$('topic').value,provider:$('provider').value})
+      :await local('search',{query:$('query').value,lang});
     box.textContent=data.rows.length?'':'No matching sources.';
     for (const row of data.rows) {
       const button=document.createElement('button');
-      button.textContent='Add '+row.kind+' · '+row.title;
+      button.textContent='Add '+(row.category||row.kind)+' · '+row.title;
       button.onclick=()=>{
-        references.push({name:row.title,text:row.body});
+        references.push({name:row.title,url:row.url,text:row.body});
         $('fileList').textContent=references.map(r=>r.name).join(' · ');
         button.disabled=true;
         reset();
@@ -177,7 +216,7 @@ $('ai').onclick=async()=>{
   $('signal').textContent='Checking local model…';
   try {
     const data=await local('classify',{lang,text:$('s').value,paraphrase:$('para').checked});
-    if (request===version) $('signal').textContent='Experimental '+data.label+' score '+data.score.toFixed(2)+' / 1. Uncalibrated. Held-out balanced accuracy '+percent(data.validation*100)+'.';
+    if (request===version) $('signal').textContent=data.label+' • '+percent(data.flagged*100)+' of assessed characters in segments scoring ≥ 0.5. '+data.assessed+' of '+data.total+' characters assessed. Uncalibrated, not an authorship percentage. Held-out balanced accuracy '+percent(data.validation*100)+'.';
   } catch(e){if (request===version) $('signal').textContent=e.message;}
 };
 $('detect').onclick=async()=>{
