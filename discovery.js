@@ -64,7 +64,8 @@ else (()=>{
       const data=model==='browser'?similarPassages(text,refs,$('lang').value):
         await local('related',{model,text,refs,library:$('catalog').checked,rerank:$('rank').checked});
       if(id!==serial)return;
-      message.textContent=data.model+' · '+data.queries+' draft passages and '+data.passages+' reference passages · '+data.rows.length+' results';
+      const count=(n,unit)=>n+' '+unit+(n===1?'':'s');
+      message.textContent=data.model+' · '+count(data.queries,'draft passage')+' and '+count(data.passages,'reference passage')+' · '+count(data.rows.length,'result');
       for(const row of data.rows){
         const card=document.createElement('article');
         const heading=document.createElement('strong');

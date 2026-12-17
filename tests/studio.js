@@ -64,6 +64,7 @@ for(const [,src] of html.matchAll(/<script src="(.*?)"/g)) vm.runInContext(fs.re
     assert.ok(parseFloat(e.score.textContent)>0&&parseFloat(e.score.textContent)<100);
     await e.findRelated.click();
     assert.ok(e.relatedRows.children.length>0);
+    assert.match(e.relatedStatus.textContent,/1 reference passage · 1 result$/);
   }
   e.showMatches.click();
   assert.equal(e.categories.hidden,false);
