@@ -63,6 +63,12 @@ In **Find published sources**, send a short, non-sensitive query to Europe PMC, 
 
 For metadata, select previous and current trusted documents under Draft coach. The local server reads DOCX paragraphs and text-based PDFs, up to 4 MB and 80 PDF pages. Scanned pages, tables and complex layouts can lose content. A change of 35% in mean sentence length or mean word length is a descriptive prompt only. File timestamps and author fields can change during export. Do not use these checks to infer identity or contract cheating.
 
-To request optional guided revision questions, run Ollama locally with qwen2.5:3b installed. Press the AI questions button to send up to 8,000 characters to the local model. Review its suggestions critically. No cloud model is configured.
+To request optional guided revision questions, run Ollama locally with qwen2.5:3b installed. Press Ask local coach to send up to 8,000 characters to the local model. Review its suggestions critically. No cloud model is configured.
 
-The AI lab splits text into roughly 800-character windows. It reports the fraction of **assessed characters** in windows where the model score is at least 0.5. Windows with fewer than 30 recognized features are omitted and assessed length is displayed. This fraction is neither an estimated probability of authorship nor a reliable measure of how much text was AI-generated.
+The AI lab blends scores from overlapping windows of up to 800 characters with steps of at most 400. A character contributes once when at least one window is evaluable. The threshold is 0.5 on its mean score. Sentence scores average evaluated character scores within punctuation-delimited spans. For the custom classifier, windows need at least 30 recognized features. Scores are uncalibrated and unsuitable for academic decisions.
+
+### Optional research models
+
+For a separate, historical English GPT-2 experiment, install torch, transformers and safetensors in the private environment and select the optional baseline. This downloads [RoBERTa base OpenAI detector](https://huggingface.co/openai-community/roberta-base-openai-detector) on first use. Use 400–12,000 characters. Windows above 512 tokens are skipped. This path uses the checkpoint’s Fake label and has no local benchmark. It provides no reliable basis for identifying current models or paraphrasing. The English paraphrase option uses a separate trained JSON classifier.
+
+For image and WAV transcription, classroom data handling and file limits, see [the workflow guide](WORKFLOWS.md). Model dependencies and downloads are optional. Keep private files out of Git.

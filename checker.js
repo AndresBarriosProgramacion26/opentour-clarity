@@ -29,7 +29,7 @@ function overlap(a,b) {
   return 100 * common / (a.size + b.size - common || 1);
 }
 
-function compare(text, refs, n=5, excludeQuotes=false, language='en', bibliography=false) {
+function compare(text, refs, n=5, excludeQuotes=false, language='en', bibliography=false, filters={}) {
   if (!Number.isInteger(n) || n < 1) throw RangeError('Invalid phrase length');
   const list = tokens(text,language), covered = new Set(), spans = [], attribution = [];
   if (excludeQuotes) {
@@ -44,6 +44,20 @@ function compare(text, refs, n=5, excludeQuotes=false, language='en', bibliograp
   if (bibliography) {
     const start = text.search(/^[ \t]*(?:#{1,6}\s*)?(references|bibliography|works cited|sources cited|referencias|bibliographie|参考文献|संदर्भ|المراجع)\s*[:：]?[ \t]*\r?$/imu);
     if (start>=0) for (const t of list) if(t.start>=start) t.skip=true;
+  }
+  if(filters.abstract){
+    const m=/^[ \t]*(?:#{1,6}\s*)?abstract\b.*?(?=\r?\n[ \t]*\r?\n|^[ \t]*(?:#{1,6}\s*)?introduction\b|(?![\s\S]))/ims.exec(text);
+    if(m)for(const t of list)if(t.start>=m.index&&t.start<m.index+m[0].length)t.skip=true;
+  }
+  const prompt=filters.template?.trim();
+  if(prompt){
+    let pos=0;
+    for(let at=text.indexOf(prompt);at>=0;at=text.indexOf(prompt,at+prompt.length)){
+      while(pos<list.length&&list[pos].start<at+prompt.length){
+        if(list[pos].start>=at&&list[pos].end<=at+prompt.length)list[pos].skip=true;
+        pos++;
+      }
+    }
   }
   const origin=list.map(()=>[]);
   const total = list.filter(t => !t.skip).length;

@@ -43,7 +43,7 @@ def scores_url(c,line):
     return parts._replace(path=parts.path.rstrip('/')+'/scores').geturl()
 
 
-def verify(c,token,nonce,origin):
+def verify(c,token,nonce,origin,groups=False):
     key=jwt.PyJWKClient(c['jwks'],timeout=6).get_signing_key_from_jwt(token).key
     data=jwt.decode(token,key,algorithms=['RS256'],audience=c['client'],issuer=c['issuer'],
                     options={'require':['iat','exp','sub','nonce','iss','aud']})
@@ -57,13 +57,24 @@ def verify(c,token,nonce,origin):
     roles=data[CLAIM+'roles']
     if not isinstance(roles,list) or not {ROLE+'Instructor',ROLE+'Learner'}.intersection(roles):
         raise ValueError('Role unavailable')
+    methods=data.get('amr',[])
+    if c.get('require_mfa') and (not isinstance(methods,list) or 'mfa' not in methods):
+        raise ValueError('MFA claim required')
+    if ROLE+'Instructor' in roles and c.get('instructor_domains'):
+        domain=str(data.get('email','')).rpartition('@')[2].casefold()
+        if data.get('email_verified') is not True or '@' not in str(data.get('email','')) or domain not in c['instructor_domains']:
+            raise ValueError('Instructor email is outside allowed domains')
     identity=[c['issuer'],c['client'],c['deployment'],data[CLAIM+'context']['id'],data[CLAIM+'resource_link']['id']]
     room=hashlib.sha256(json.dumps(identity).encode()).hexdigest()
     endpoint=data.get(AGS,{})
     line=endpoint.get('lineitem','') if SCOPE in endpoint.get('scope',[]) else ''
     if line:
         scores_url(c,line)
-    return room,data['sub'],ROLE+'Instructor' in roles,line
+    result=(room,data['sub'],ROLE+'Instructor' in roles,line)
+    if groups:
+        group=data.get(CLAIM+'custom',{}).get('clarity_group','')
+        return (*result,group[:120] if isinstance(group,str) else '')
+    return result
 
 
 def publish(c,line,uid,grade):

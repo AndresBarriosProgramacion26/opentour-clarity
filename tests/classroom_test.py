@@ -75,6 +75,23 @@ def platform(folder):
         room,uid,teacher,line=lti.verify(config,token,'n',s.ORIGIN)
         assert not teacher and uid=='learner'
         try:
+            lti.verify(dict(config,require_mfa=True),token,'n',s.ORIGIN)
+            raise AssertionError('Missing MFA claim accepted')
+        except ValueError:
+            pass
+        claims['amr']=['mfa']
+        claims[cl+'custom']={'clarity_group':'Group A'}
+        claims[cl+'roles']=[lti.ROLE+'Instructor']
+        claims.update(email='staff@school.example',email_verified=True)
+        signed=jwt.encode(claims,key,algorithm='RS256',headers={'kid':'test'})
+        identity=lti.verify(dict(config,require_mfa=True,instructor_domains=['school.example']),signed,'n',s.ORIGIN,groups=True)
+        assert identity[2] and identity[-1]=='Group A'
+        try:
+            lti.verify(dict(config,instructor_domains=['other.example']),signed,'n',s.ORIGIN)
+            raise AssertionError('Disallowed domain accepted')
+        except ValueError:
+            pass
+        try:
             lti.verify(config,token,'wrong',s.ORIGIN)
             raise AssertionError('Wrong nonce accepted')
         except ValueError:

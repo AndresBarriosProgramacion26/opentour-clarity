@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 DATA = Path.home()/'.opentour-clarity'
-PUBLIC = {'index.html','app.js','writing.js','style.css','checker.js','languages.js','metric.js','review.js','coach.js'}
+PUBLIC = {'index.html','app.js','writing.js','style.css','checker.js','languages.js','metric.js','review.js','workspace.js','coach.js'}
 LANGS = 'en es ja ar de nl tr fr el'.split()
 
 
@@ -107,20 +107,70 @@ def classify(text,lang,para):
     if x.nnz<30:
         raise ValueError('Too little vocabulary overlap with training data.')
     z=float((x @ np.array(m['coef']))[0])+m['bias']
-    assessed=flagged=0
-    # Equal-sized windows avoid a tiny trailing segment.
-    count=max(1,len(text)//800)
-    for i in range(count):
-        segment=text[i*len(text)//count:(i+1)*len(text)//count]
-        row=v.transform([segment])
-        if row.nnz>=30:
-            assessed+=len(segment)
-            if float((row @ np.array(m['coef']))[0])+m['bias']>=0:
-                flagged+=len(segment)
+    starts=windows(text)
+    def scores():
+        for i,row in zip(starts,v.transform([text[i:i+800] for i in starts])):
+            if row.nnz>=30:
+                raw=float((row @ np.array(m['coef']))[0])+m['bias']
+                yield i,1/(1+math.exp(-max(-100,min(100,raw))))
+    return combine(text,scores(),m['validation'],'AI paraphrase' if para else 'AI writing',
+                   1/(1+math.exp(-max(-100,min(100,z)))))
+
+
+def windows(text):
+    remaining=max(0,len(text)-800)
+    steps=(remaining+399)//400
+    return [i*remaining//steps for i in range(steps+1)] if steps else [0]
+
+
+@lru_cache(maxsize=1)
+def detector():
+    from transformers import AutoTokenizer, AutoModelForSequenceClassification
+    name='openai-community/roberta-base-openai-detector'
+    tokenizer=AutoTokenizer.from_pretrained(name,trust_remote_code=False)
+    model=AutoModelForSequenceClassification.from_pretrained(name,use_safetensors=True,trust_remote_code=False).eval()
+    label=next((idx for idx,value in model.config.id2label.items() if value.lower()=='fake'),None)
+    if label is None:
+        raise ValueError('Unexpected detector labels')
+    return tokenizer,model,label
+
+
+def baseline(text,lang,para):
+    if lang!='en' or para or not 400<=len(text.strip())<=12000:
+        raise ValueError('Choose English writing and use 400–12,000 characters for the GPT-2 baseline.')
+    import torch
+    tokenizer,model,label=detector()
+    def scores():
+        with torch.inference_mode():
+            for i in windows(text):
+                encoded=tokenizer(text[i:i+800],return_tensors='pt')
+                if encoded['input_ids'].shape[1]<=512:
+                    yield i,model(**encoded).logits.softmax(dim=-1)[0,label].item()
+    return combine(text,scores(),None,'English GPT-2 research baseline',None)
+
+
+def combine(text,scores,validation,label,score):
+    import numpy as np
+    weights=np.zeros(len(text))
+    hits=np.zeros(len(text))
+    for i,signal in scores:
+        weights[i:i+800]+=signal
+        hits[i:i+800]+=1
+    valid=hits>0
+    weights[valid]/=hits[valid]
+    assessed=int(valid.sum())
+    flagged=int((weights>=0.5).sum())
+    sentences=[]
+    for match in re.finditer(r'[^.!?。！？\n]+[.!?。！？]*',text):
+        start,end=match.span()
+        if not match.group().strip():
+            continue
+        vals=weights[start:end][valid[start:end]]
+        sentences.append(dict(text=match.group().strip(),score=float(vals.mean()) if len(vals) else None))
     if not assessed:
         raise ValueError('No evaluable segments.')
-    return dict(flagged=flagged/assessed,assessed=assessed,total=len(text),score=1/(1+math.exp(-max(-100,min(100,z)))),validation=m['validation'],
-                label='AI paraphrase' if para else 'AI writing')
+    return dict(sentences=sentences,flagged=flagged/assessed,assessed=assessed,total=len(text),
+                score=score,validation=validation,label=label)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -159,14 +209,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/api/extract':
                 return self.send(extra.extract(data['blob'],data['type']))
             if self.path=='/api/coach':
-                return self.send(extra.coach(data['text']))
+                return self.send(extra.coach(data['text'],data.get('mode','Questions'),data.get('level','Standard')))
             lang=data['lang']
             if self.path=='/api/scan':
                 return self.send(dict(rows=extra.candidates(self.server.db,lang,data['text'],data['n'])))
             if self.path=='/api/search':
                 return self.send(dict(rows=search(self.server.db,lang,data['query'])))
             if self.path=='/api/classify':
-                return self.send(classify(data['text'],lang,data.get('paraphrase',False)))
+                run=baseline if data.get('baseline') else classify
+                return self.send(run(data['text'],lang,data.get('paraphrase',False)))
             if self.path=='/api/detect':
                 from langdetect import detect, DetectorFactory
                 DetectorFactory.seed=0

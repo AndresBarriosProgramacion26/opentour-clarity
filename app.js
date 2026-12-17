@@ -18,10 +18,10 @@ function reset(message='Run a new comparison to update your report.') {
   $('score').textContent = '—';
   $('bar').value = 0;
   $('sources').replaceChildren();
-  $('passages').replaceChildren();
+  $('passages').replaceChildren();$('categories').replaceChildren();$('segments').replaceChildren();
   $('save').disabled = true;
 }
-for (const key of ['s','r','quotes','length','lang','mode','title','bib','autoScan']) $(key).oninput = () => reset();
+for (const key of ['s','r','quotes','length','lang','mode','title','bib','autoScan','abstract','template','overlaps']) $(key).oninput = () => reset();
 for (const id of ['sf','rf']) {
   $(id).onchange = async () => {
     reset();
@@ -49,6 +49,20 @@ for (const id of ['sf','rf']) {
 const percent = x => x.toFixed(1)+'%';
 
 async function local(route,payload) {
+  if(route==='extract'&&$('classroom')&&location.hostname==='127.0.0.1'){
+    if(!confirm('Send this file to your local classroom server for extraction?'))throw Error('Cancelled');
+    const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'extract',...payload})});
+    const data=await res.json();
+    if(!res.ok)throw Error(data.detail||'Import unavailable');
+    return data;
+  }
+  if(route==='coach'&&$('classroom')){
+    if(!confirm('Send this text to the classroom server and its Ollama instance for coaching?'))throw Error('Cancelled');
+    const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'coach',text:payload.text})});
+    const data=await res.json();
+    if(!res.ok)throw Error(data.detail||'Coaching unavailable');
+    return data;
+  }
   if (!['127.0.0.1','localhost'].includes(location.hostname) || location.port!=='8765')
     throw Error('Run python local/server.py and open http://127.0.0.1:8765 for this tool.');
   const response = await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -108,7 +122,7 @@ $('check').onclick = async () => {
     $('status').textContent='No comparable sources found. Add a reference or change the filters.';
     return;
   }
-  const result=compare(s,refs,n,$('quotes').checked,lang,$('bib').checked);
+  const result=compare(s,refs,n,$('quotes').checked,lang,$('bib').checked,{abstract:$('abstract').checked,template:$('template').value});
   if (result.total<n) { $('status').textContent='Use at least '+n+' eligible words in your draft.'; return; }
   $('reportTitle').textContent=[$('title').value,english?'English translation':''].filter(Boolean).join(' · ');
   $('score').textContent = percent(result.score);
@@ -138,7 +152,11 @@ $('check').onclick = async () => {
     const mark = document.createElement('mark');
     mark.textContent = s.slice(start,end);
     $('passages').append(s.slice(pos,start),mark);
-    for(const i of result.attribution[k]){
+    const ids=result.attribution[k];
+    const item=document.createElement('li');
+    item.textContent=(ids.length>1?'Multiple sources':'Single source')+' · '+mark.textContent.slice(0,120);
+    $('categories').append(item);
+    for(const i of ($('overlaps').checked?ids:ids.slice(0,1))){
       const cite=document.createElement('a');
       cite.href='#source-'+i;
       cite.textContent='['+(i+1)+']';
@@ -147,7 +165,7 @@ $('check').onclick = async () => {
     pos = end;
   }
   $('passages').append(s.slice(pos));
-  report = {...result,originalLang,translatedToEnglish:english,submission:s};
+  report = {...result,excludeAbstract:!!$('abstract').checked,hasTemplate:!!$('template').value.trim(),originalLang,translatedToEnglish:english,submission:s};
   $('save').disabled = false;
   $('score').scrollIntoView({block:'center'});
 };
@@ -205,7 +223,14 @@ async function findSources(external){
     }
   } catch(e){box.textContent=e.message;}
 };
-$('aiLang').onchange=$('para').onchange=()=>{
+$('manuscript').onclick=()=>{
+  for(const id of ['quotes','abstract','bib','overlaps'])$(id).checked=true;
+  $('length').value='8';reset('Manuscript settings applied. Add references and check similarity.');
+};
+$('aiLang').onchange=$('para').onchange=$('pretrained').onchange=()=>{
+  $('segments').replaceChildren();
+  $('pretrained').disabled=$('aiLang').value!=='en'||$('para').checked;
+  if($('pretrained').disabled)$('pretrained').checked=false;
   $('signal').textContent='';
   $('para').disabled=$('aiLang').value!=='en';
   if ($('para').disabled) $('para').checked=false;
@@ -213,10 +238,16 @@ $('aiLang').onchange=$('para').onchange=()=>{
 };
 $('ai').onclick=async()=>{
   const lang=$('aiLang').value, request=version;
-  $('signal').textContent='Checking local model…';
+  $('segments').replaceChildren();$('signal').textContent='Checking local model…';
   try {
-    const data=await local('classify',{lang,text:$('s').value,paraphrase:$('para').checked});
-    if (request===version) $('signal').textContent=data.label+' • '+percent(data.flagged*100)+' of assessed characters in segments scoring ≥ 0.5. '+data.assessed+' of '+data.total+' characters assessed. Uncalibrated, not an authorship percentage. Held-out balanced accuracy '+percent(data.validation*100)+'.';
+    const data=await local('classify',{lang,text:$('s').value,paraphrase:$('para').checked,baseline:$('pretrained').checked});
+    if (request!==version)return;
+    for(const part of data.sentences){
+      const row=document.createElement('li');
+      row.textContent=(part.score==null?'Skipped':part.score.toFixed(3))+' · '+part.text;
+      $('segments').append(row);
+    }
+    $('signal').textContent=data.label+' • '+percent(data.flagged*100)+' of assessed characters with blended scores ≥ 0.5. '+data.assessed+' of '+data.total+' characters assessed. Uncalibrated, not an authorship percentage. '+(data.validation==null?'No local validation.':'Held-out balanced accuracy '+percent(data.validation*100)+'.');
   } catch(e){if (request===version) $('signal').textContent=e.message;}
 };
 $('detect').onclick=async()=>{

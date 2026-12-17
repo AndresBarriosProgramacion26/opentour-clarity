@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 root=Path(__file__).resolve().parents[1]
 out=root/'dist'/'coach'
 out.mkdir(parents=True,exist_ok=True)
-files=['index.html','checker.js','writing.js','metric.js','style.css','languages.js','app.js','coach.js','review.js']
+files=['index.html','checker.js','writing.js','metric.js','style.css','languages.js','app.js','coach.js','review.js','workspace.js']
 for f in files:
     copyfile(root/f,out/f)
 for f in ['manifest.json','background.js','panel.js']:

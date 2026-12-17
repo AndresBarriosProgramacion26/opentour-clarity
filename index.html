@@ -14,10 +14,18 @@
 <div class="intro row"><div><small>WRITING STUDIO</small><h1>Compare your writing</h1>
 <p>Find shared passages and trace them back to your sources.</p></div>
 <button id="example">Try an example ↗</button></div>
+<section id="practice"><details><summary>Timed practice exam</summary>
+<p>Open the downloaded app offline. Start a timer on a private device. Your answers stay in this browser’s local storage until you clear them. The timer and tab changes are self-reported. This practice mode cannot lock the device.</p>
+<label>Minutes <input type="number" min="1" max="240" id="duration" value="30"></label>
+<button id="begin">Start practice</button> <button id="resume">Resume saved session</button> <button id="clearExam">Clear local copy</button>
+<div id="attempt" hidden><strong id="remaining"></strong><textarea id="answer" aria-label="Exam answer" placeholder="Write your answer or code here"></textarea>
+<button id="finish">Finish and download answers</button></div><p id="examStatus" role="status"></p>
+</details></section>
 <div class="layout" id="workspace">
 <div class="editor">
 <section><div class="row"><h2><i>01</i> Your draft</h2><label class="file">Import draft<input id="sf" type="file" accept=".txt,.md,text/plain"></label></div>
 <div class="line"><input id="title" placeholder="Untitled assignment" aria-label="Assignment title"><select id="lang" aria-label="Draft language"></select></div>
+<div class="format" role="group" aria-label="Insert Markdown"><button id="bold">Bold</button> <button id="italic">Italic</button> <button id="heading">Heading</button> <button id="quote">Quote</button></div>
 <button id="detect">Suggest language</button><textarea id="s" dir="auto" aria-label="Submission text" placeholder="Write here or paste a draft…"></textarea>
 <div class="row"><span id="stats"></span><button id="download">Save TXT ↓</button></div></section>
 <section><div class="row"><h2><i>02</i> Reference sources</h2><label class="file">Add files<input id="rf" type="file" multiple accept=".txt,.md,text/plain"></label></div>
@@ -38,21 +46,34 @@
 <section id="coach"><h2>Draft coach</h2>
 <p>Check English grammar patterns and citation cues while you type. Review each suggestion in context.</p>
 <ul id="advice"></ul>
-<p>AI questions require the local Python service and Ollama.</p><button id="guide">Ask local AI for revision questions</button><pre id="questions"></pre>
+<label>Reference style<select id="citationStyle"><option>APA</option><option>MLA</option><option>Harvard</option><option>Chicago author-date</option></select></label>
+<details open><summary>Revision and integrity checks</summary><p>English rules and author–reference hints. Inspect flags in context. Mixed scripts and invisible characters can be legitimate.</p>
+<ul id="hints"></ul><pre id="docFlags" role="status"></pre></details>
+<label>Coaching mode<select id="skill"><option>Questions</option><option>Brainstorm</option><option>Examples</option><option>Proofread</option><option>Off</option></select></label>
+<label>Reading level<select id="level"><option>Foundational</option><option selected>Standard</option><option>Advanced</option></select></label>
+<p>AI questions require the local Python service and Ollama.</p><button id="guide">Ask local coach</button><pre id="questions"></pre>
 <details><summary>Compare with a previous draft</summary>
 <label>Previous writing<textarea id="baseline"></textarea></label>
-<label>Previous document<input type="file" id="oldDoc" accept=".docx,.pdf,.txt"></label>
-<label>Current document<input type="file" id="newDoc" accept=".docx,.pdf,.txt"></label>
+<label>Previous document<input type="file" id="oldDoc" accept=".docx,.pdf,.txt,.jpg,.jpeg,.png,.wav"></label>
+<p id="oldInfo"></p><label>Current document<input type="file" id="newDoc" accept=".docx,.pdf,.txt,.jpg,.jpeg,.png,.wav"></label>
 <p>For PDF and DOCX metadata use the local Python service. Importing replaces the selected text.</p>
+<p>Image OCR requires local Tesseract. WAV transcription requires faster-whisper and downloads its model on first use. For scans, export pages to PNG. Review OCR before using the text.</p>
+<button id="prior">Add previous work as a comparison source</button>
 <button id="analyze">Compare style and metadata</button><pre id="patterns"></pre></details></section>
 <section id="studio"><small>FEEDBACK STUDIO</small><h2>Annotate a draft</h2>
 <p>Freeze the text, then tap a paragraph or drop a comment onto it. Changes to the draft do not change the frozen copy.</p>
 <button id="freeze">Freeze current draft</button>
 <div id="bank"></div><input id="custom" placeholder="New reusable comment" aria-label="New reusable comment"><button id="addMark">Add comment</button>
+<details><summary>Rubric and comment library</summary><p>One criterion per line, four in total. Edit and save a reusable set. Files contain labels and quick comments only.</p>
+<label>Criteria<textarea id="criteria">Argument
+Evidence
+Organization
+Attribution</textarea></label><button id="applyLabels">Apply rubric</button> <button id="saveSet">Save set</button>
+<label class="file">Load set<input type="file" id="readSet" accept=".json"></label></details>
 <div id="paper"></div><div id="rubric"></div><strong id="grade"></strong>
 <p>Record with permission. Stop recording before returning feedback.</p>
-<button id="record">Record voice note</button> <button id="stop" disabled>Stop</button> <button id="erase">Remove audio</button>
-<audio id="voice" controls hidden></audio><p id="reviewStatus" role="status"></p>
+<label><input type="checkbox" id="camera"> Include video</label> <button id="record">Record voice note</button> <button id="stop" disabled>Stop</button> <button id="erase">Remove recording</button>
+<video id="voice" controls hidden playsinline></video><button id="speak">Read feedback aloud</button><p id="reviewStatus" role="status"></p>
 <button id="returnFile">Save annotated review</button>
 <label>Read a saved review<input id="loadReview" type="file" accept=".json"></label></section>
 <section id="historyPanel"><h2>Writing history</h2><p>Snapshots last until you leave this page. Paste events alone cannot establish authorship.</p>
@@ -62,25 +83,29 @@
 </div>
 <div class="rail">
 <section class="settings"><h2>Comparison settings</h2>
-<label>Match mode<select id="mode"><option value="same">Same language</option><option value="english">Translate draft to English</option></select></label>
+<button id="manuscript">Manuscript preset</button><p>Excludes quotes, abstracts and references. Review all matches before publication.</p><label>Match mode<select id="mode"><option value="same">Same language</option><option value="english">Translate draft to English</option></select></label>
 <p id="modeNote">Compare against sources in the draft language.</p>
 <label>Minimum phrase<select id="length"><option value="3">3 words</option><option value="5" selected>5 words</option><option value="8">8 words</option><option value="12">12 words</option><option value="20">20 words</option></select></label>
 <label><input id="quotes" type="checkbox"> Exclude quoted passages</label>
+<label><input type="checkbox" id="abstract"> Exclude abstract through first blank line or Introduction</label>
+<label>Exact prompt or template to exclude<textarea id="template" rows="2" maxlength="5000"></textarea></label>
+<label><input type="checkbox" id="overlaps" checked> Show all overlapping source links</label>
 <label><input id="bib" type="checkbox"> Exclude bibliography from heading onward</label>
 <label><input id="autoScan" type="checkbox"> Scan private library (local server)</label>
 <button id="check">Check similarity →</button><p id="status" role="status"></p></section>
 <section id="report"><small>SIMILARITY REPORT</small>
 <h2 id="reportTitle"></h2><div id="score">—</div><progress id="bar" max="100" value="0"></progress>
 <p id="detail" aria-live="polite">Add a draft and at least one source to start.</p>
-<div id="sources"></div><div id="passages" dir="auto"></div>
+<details><summary>Match categories</summary><ol id="categories"></ol></details><details open><summary>Sources</summary><div id="sources"></div></details><div id="passages" dir="auto"></div>
 <p>Highlighted words count once, even across overlapping sources. Review citations before drawing conclusions.</p>
 <button id="save" disabled>Export JSON</button> <button id="print">Print / PDF</button></section>
 <section><h2>AI writing lab</h2><p>Experimental local classifier. Requires a trained model for your language. False positives are possible. Never use for grading or discipline.</p>
 <select id="aiLang" aria-label="AI model language"></select>
 <label><input type="checkbox" id="para"> English paraphrase model</label>
-<button id="ai">Check model signal</button><p id="signal" role="status"></p></section>
+<label><input type="checkbox" id="pretrained"> Use optional English GPT-2 research baseline (downloads weights on first run). Unsuitable for modern authorship judgments.</label>
+<button id="ai">Check model signal</button><p id="signal" role="status"></p><details><summary>Sentence signals</summary><p>Mean model scores from overlapping windows. Scores are uncalibrated and cannot establish authorship.</p><ol id="segments"></ol></details></section>
 </div></div>
 <footer>Local comparison uses only the sources you provide. No automatic web or student archive search. <a href="https://github.com/venkata-sai-01/opentour-clarity#readme">Methods &amp; setup ↗</a></footer>
 </main>
-<script src="languages.js"></script><script src="checker.js"></script><script src="metric.js"></script><script src="app.js"></script><script src="writing.js"></script><script src="coach.js"></script><script src="review.js"></script>
+<script src="languages.js"></script><script src="checker.js"></script><script src="metric.js"></script><script src="app.js"></script><script src="writing.js"></script><script src="coach.js"></script><script src="review.js"></script><script src="workspace.js"></script>
 </body></html>

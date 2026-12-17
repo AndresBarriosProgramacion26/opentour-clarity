@@ -6,6 +6,8 @@
 
 **[Hosted demo](https://opentour-clarity.vercel.app)** · [Classroom setup](docs/CLASSROOM.md) · [Coach extension](docs/COACH.md) · [Local tools](docs/LOCAL.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [తెలుగు](docs/README.te.md) · [हिन्दी](docs/README.hi.md)
 
+**[New workflow guide](docs/WORKFLOWS.md)** · [Review a manuscript](docs/WORKFLOWS.md#review-a-manuscript) · [Blind grading and reports](docs/WORKFLOWS.md#run-a-classroom) · [Current limits](docs/WORKFLOWS.md#limits-and-validation)
+
 The demo may run an earlier release. Download or clone this branch for the features below.
 
 Compare a draft with texts you have permission to use. Start with **Try an example**, inspect the shared words and check whether the passage needs attribution. The editor also records manual snapshots and lets you replay revisions.
@@ -16,10 +18,10 @@ Compare a draft with texts you have permission to use. Start with **Try an examp
 | English comparison | Browser Translator when available, or optional local M2M100 | 68 configured local input languages. Confirm the suggested language or select manually |
 | Source library | SQLite full-text lookup by language, title and words | Import authorized web extracts, books, journal passages and papers |
 | AI writing lab | Train and run separate experimental classifiers for nine languages, plus a separate English paraphrase task | Local setup and labeled data required. No pretrained detectors bundled |
-| Draft coach | English grammar cues, citation prompts and optional local AI questions | Browser and Chrome side panel |
+| Draft coach | English grammar cues, four citation styles and configurable local coaching | Browser and Chrome side panel |
 | Feedback | Paragraph comments, four-part rubric, recorded feedback and review exports | Microphone requires a secure context |
-| Integrity review | PDF/DOCX metadata comparison and style changes | Compare two samples privately, no cheating verdict |
-| Classroom pilot | Three checkpoints, peer review, grades and LMS launches | Python service, separate from the static demo |
+| Integrity review | PDF/DOCX flags, visible metadata, OCR import and style changes | Compare two samples privately, no cheating verdict |
+| Classroom pilot | Receipts, extensions, anonymous multi-grader release, class matching, CSV and ZIP exports | Python service, separate from the static demo |
 
 ### Pick a starting point
 
@@ -51,11 +53,18 @@ node tests/languages.js
 node tests/studio.js
 node tests/features.js
 python tools/extension.py
-node tests/studio.js
 python -m pip install -r local/requirements.txt -r classroom/requirements.txt
 python tests/local_test.py
 python tests/http_test.py
-python tests/classroom_test.py
+python tests/workflows_test.py
+```
+
+The optional browser test needs Playwright, Chromium and a free local port 8787.
+
+```sh
+python -m pip install playwright
+python -m playwright install --only-shell chromium
+python tests/browser_test.py
 ```
 
 [Browse issues](https://github.com/venkata-sai-01/opentour-clarity/issues) · [Meet contributors](https://github.com/venkata-sai-01/opentour-clarity/graphs/contributors) · [Code of conduct](CODE_OF_CONDUCT.md)

@@ -47,5 +47,14 @@ for(const [,src] of html.matchAll(/<script src="(.*?)"/g)) vm.runInContext(fs.re
   e.s.value='They is happy today.';
   e.s.dispatchEvent(new Event('input'));
   assert.equal(e.advice.children.length,1);
+  e.s.value='pаper\u200b example (Jones, 2010)';
+  e.citationStyle.value='APA';
+  e.s.dispatchEvent(new Event('input'));
+  assert.match(e.docFlags.textContent,/Cyrillic/);
+  assert.match(e.docFlags.textContent,/invisible/);
+  assert.match(e.hints.children[0].textContent,/Jones/);
+  e.manuscript.click();
+  assert.equal(e.abstract.checked,true);
+  assert.equal(e.length.value,'8');
   console.log('Studio integration checks passed');
 })().catch(error=>{ console.error(error); process.exitCode=1; });

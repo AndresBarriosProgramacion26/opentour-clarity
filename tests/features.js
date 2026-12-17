@@ -14,3 +14,8 @@ assert.ok(advice('“Here is a longer quotation”').some(x=>x.includes('attribu
 assert.ok(advice('My citation [12]').some(x=>x.includes('reference list')));
 assert.match(contrast('a b c. '.repeat(20),'a b c d e f. '.repeat(10),'en',{author:'A'},{author:'B'}),/author changed/);
 console.log('Source attribution, filters, coaching and style checks passed');
+const manuscript='Abstract\none two three\n\nIntroduction\nrepeat this prompt\nnew content here\nReferences\nbook title';
+const cut=compare(manuscript,[manuscript],3,false,'en',true,{abstract:true,template:'repeat this prompt'});
+assert.equal(cut.total,4);
+assert.equal(cut.matched,3);
+assert.equal(compare('one two X Y three four',['one two three four'],3,false,'en',false,{template:'X Y'}).matched,0);

@@ -2,6 +2,8 @@
 
 Test with invented documents first. This is a single-server research pilot. It has no institutional retention management, independent security assessment or real LMS certification. The static site and the private source server on port 8765 do not host classrooms.
 
+See [policies, receipts, reports and multiple graders](WORKFLOWS.md) for the expanded workflow. The walkthrough uses default settings.
+
 ## Local walkthrough
 
 Use Python 3.12 in a virtual environment at the repository root.
@@ -12,7 +14,7 @@ python -m classroom.server
 python -m uvicorn classroom.server:app --host 127.0.0.1 --port 8787 --no-access-log
 ```
 
-The second command prints four private four-hour access keys for a new room. Treat keys like passwords. Never post or commit them. Each run creates another room. Open http://127.0.0.1:8787 in separate browser profiles for each role. Tabs within a profile share a session. Sign out invalidates the corresponding key. Do not expose local mode to a network.
+The second command prints six private four-hour access keys for a new room. Treat keys like passwords. Never post or commit them. Each run creates another room. Open http://127.0.0.1:8787 in separate browser profiles for each role. Tabs within a profile share a session. Sign out invalidates the corresponding key. Do not expose local mode to a network.
 
 1. The instructor publishes instructions. Each student can submit one outline, one draft and one final. Checkpoints are independent. The instructor sees the complete submitted texts, server times and student-reported activity summary. Unsubmitted typing stays in the browser. Summaries can be manipulated.
 2. Remove names and identifying details before final submission. Once three or more finals exist, the instructor can close submissions and distribute reviews. A randomized cycle gives each author one reviewer and no self-review. Only final text goes to the assigned peer. Names are hidden in peer views but content and small groups may identify authors. The server retains the mapping.

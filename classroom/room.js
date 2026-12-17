@@ -40,15 +40,143 @@
   function openReview(review){
     ClarityReview.load(review);$('studio').scrollIntoView();
   }
+  function selector(label,values,value,parent){
+    const select=el('select','',el('label',label,parent));
+    for(const v of values)select.add(new Option(v,v));
+    select.value=value;
+    return select;
+  }
+  function dateField(label,stamp,parent){
+    const field=el('input','',el('label',label,parent));field.type='datetime-local';
+    if(stamp){
+      const d=new Date(stamp*1000);
+      field.value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    }
+    return field;
+  }
+  function seconds(field){return Math.floor(new Date(field.value).getTime()/1000)||0;}
+  function settings(room){
+    const p=room.policy, box=el('details');
+    el('summary','Assignment settings and extensions',box);
+    el('p','Set options before the first submission. All submissions stay in this classroom database. Class matching is optional and never creates a global index.',box);
+    if(!room.papers.length){
+      const controls={};
+      for(const [key,text] of Object.entries({blind:'Blind marking until release',replace:'Allow outline and draft replacements',delay:'Hold submitted reports until deadline',index:'Compare final papers in this room',quotes:'Exclude quotes',bibliography:'Exclude references',abstract:'Exclude abstract'})){
+        const input=el('input','',el('label',text+' ',box));
+        input.type='checkbox';input.checked=p[key];controls[key]=input;
+      }
+      const dept=el('input','',el('label','Department ',box));dept.value=p.department;
+      const end=dateField('Due date in local time',p.due,box);
+      const graders=selector('Required graders',[1,2,3],p.graders,box);
+      const coach=selector('Suggested coaching mode',['Off','Questions','Brainstorm','Examples','Proofread'],p.coach,box);
+      const level=selector('Reading level',['Foundational','Standard','Advanced'],p.level,box);
+      const size=selector('Minimum match in words',[3,5,8,12,20],p.minimum,box);
+      const prompt=el('textarea','',el('label','Exclude this exact prompt',box));prompt.value=p.template;
+      button('Save settings',()=>{
+        const policy={due:seconds(end),department:dept.value,minimum:+size.value,template:prompt.value,
+          graders:+graders.value,coach:coach.value,level:level.value};
+        for(const [k,v] of Object.entries(controls))policy[k]=v.checked;
+        return send('configure',{policy});
+      },box);
+    }
+    if(room.roster.length&&!room.locked){
+      const who=selector('Student ID or anonymous code',room.roster,room.roster[0],box);
+      if(p.due){
+        const ext=dateField('Extend until',p.due,box);
+        button('Grant extension',()=>send('extend',{uid:who.value,end:seconds(ext)}),box);
+      }
+      const stage=selector('Submit editor text on behalf',['outline','draft','final'],'draft',box);
+      button('Submit for selected student',()=>{
+        if(confirm('Send editor text as '+stage.value+' for '+who.value+'?'))
+          return send('on_behalf',{uid:who.value,stage:stage.value,body:$('s').value,report:'Submitted by instructor'});
+      },box);
+    }
+  }
+  function dashboard(room,hold){
+    const finals=room.papers.filter(p=>p.stage==='final');
+    const scores=finals.map(p=>p.classMatch).filter(v=>typeof v==='number');
+    const mean=scores.length?percent(scores.reduce((a,b)=>a+b)/scores.length):'—';
+    el('h3','Submission hub');
+    el('p',room.papers.length+' checkpoints · '+finals.length+' finals · '+room.grades.length+' released grades · '+room.papers.filter(p=>p.report.includes('Flags: ')).length+' flagged · '+mean+' average class overlap');
+    for(const [action,label,name] of [['csv','Activity CSV','activity.csv'],['archive','Download class ZIP','class.zip']]){
+      button(label,async()=>{
+        const res=await fetch('/room/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:action})});
+        if(!res.ok)throw Error('Sign in again to export.');
+        downloadFile(name,await res.blob());
+      });
+    }
+    if(hold)button('Close and release grades',()=>{
+      if(confirm('Close submissions and reveal identities and averaged grades? Send scores to the LMS separately after release.'))
+        return send('release');
+    });
+    const tools=el('details');el('summary','Find papers and compare answers',tools);
+    const search=el('input','',el('label','Student, paper ID or text ',tools));
+    search.type='search';
+    const status=selector('Status',['All','Flagged','Needs my review','Graded'],'All',tools);
+    const group=selector('LMS group',['All',...new Set(room.papers.map(p=>p.cohort).filter(Boolean))],'All',tools);
+    const priority=selector('Review priority',['All','Critical','High','None'],'All',tools);
+    el('p','Critical indicates hidden or white text. High indicates other observations. These cues do not prove misconduct.',tools);
+    const cards=[];
+    const filter=()=>{
+      for(const [p,box] of cards){
+        const flagged=p.report.includes('Flags: ');
+        const rank=/white (?:text|runs)|hidden runs|invisible mode/i.test(p.report)?'Critical':flagged?'High':'None';
+        box.hidden=!([p.uid,p.paper,p.body].join(' ').toLowerCase().includes(search.value.toLowerCase())&&
+          (status.value==='All'||status.value==='Flagged'&&flagged||status.value==='Needs my review'&&p.stage==='final'&&!p.mine||
+            status.value==='Graded'&&p.stage==='final'&&room.grades.some(g=>g.uid===p.uid))&&
+          (group.value==='All'||group.value===p.cohort)&&(priority.value==='All'||priority.value===rank));
+      }
+    };
+    search.oninput=status.onchange=group.onchange=priority.onchange=filter;
+    const results=el('div','',tools);
+    button('Group similar final answers',()=>{
+      results.replaceChildren();
+      const groups=[];
+      for(const p of finals){
+        const normalized=p.body.trim().replace(/\s+/g,' ');
+        const grams=phrases(tokens(p.body),3);
+        const match=groups.find(g=>g.normalized===normalized||(grams.size>=5&&overlap(g.grams,grams)>=80));
+        if(match)match.list.push(p);
+        else groups.push({list:[p],normalized,grams});
+      }
+      for(const {list} of groups){
+        const view=el('details','',results);
+        el('summary',list.length+' answers · '+list.map(p=>p.uid).join(', '),view);
+        for(const p of list)el('pre',p.body,view);
+        if(list.length>1)button('Apply current rubric scores and general feedback to group',async()=>{
+          const base=ClarityReview.value();
+          if(!base.grade||!list.some(p=>p.body===base.text))throw Error('Grade a member of this group first.');
+          if(!confirm('Review all answers before applying '+base.grade+'/100 to '+list.length+' finals. Existing scores from you may be replaced. No recordings or paragraph notes will be sent.'))return;
+          const items=list.map(p=>({uid:p.uid,review:{...base,text:p.body,audio:'',notes:[]}}));
+          await send('batch',{items});
+        },view);
+      }
+    },tools);
+    el('p','Exact whitespace-normalized text or at least 80% shared word triples with the first answer. Check code manually. Batch grades require separate LMS sync.',tools);
+    return cards;
+  }
   function render(room){
     panel.replaceChildren();
     el('small',room.teacher?'INSTRUCTOR':'STUDENT');
     el('h2','Assignment workspace');
+    const p=room.policy,hold=(p.blind||p.graders>1)&&!p.released;
+    let cards=[];
+    {
+      $('skill').value=p.coach;$('level').value=p.level;
+      $('guide').disabled=p.coach==='Off';
+      $('skill').disabled=$('level').disabled=true;
+    }
+    for(const [id,key] of [['quotes','quotes'],['bib','bibliography'],['abstract','abstract']])$(id).checked=p[key];
+    $('length').value=String(p.minimum);$('template').value=p.template;reset();
+    el('p',(p.blind&&!p.released?'Blind marking · ':'')+p.graders+' grader(s) · '+(p.index?'Class overlap enabled':'No comparison repository')+' · '+(p.delay?'Submitted reports held until deadline':'Reports visible immediately'));
+    const due=room.deadline||p.due;
+    if(due)el('strong','Deadline · '+new Date(due*1000).toLocaleString());
     el('p',room.instructions||'No instructions yet.');
     if(room.warning)el('strong',room.warning);
     button('Refresh',()=>send('view'));
     button('Sign out',()=>send('logout'));
     if(room.teacher){
+      settings(room);
       const text=field('Assignment instructions');
       text.value=room.instructions;
       button('Publish instructions',()=>send('instructions',{text:text.value}));
@@ -57,15 +185,16 @@
           return send('distribute');
       });
       el('p','Ask students to remove identifying details. Peer distribution shares final text only. Activity summaries are self-reported.');
-      el('p',room.gradebook?'Returning a grade sends it to the LMS.':'No gradebook linked. Grades stay on this server.');
+      cards=dashboard(room,hold);
+      el('p',hold?'Grades are held until release.':room.gradebook?'Returning a grade sends it to the LMS.':'No gradebook linked. Grades stay on this server.');
     }else if(!room.locked){
-      el('p','Each checkpoint is submitted once. Your instructor sees the draft and activity summary. Final text may be shown to a peer. Remove identifying details.');
+      el('p',(p.replace?'You may replace drafts and outlines. ':'Each checkpoint is submitted once. ')+'Your instructor sees the draft and activity summary stored in the classroom. Final text may be shown to a peer. Remove identifying details.');
       for(const stage of ['outline','draft','final']){
-        if(room.papers.some(p=>p.stage===stage))continue;
+        if((!p.replace||stage==='final')&&room.papers.some(p=>p.stage===stage))continue;
         button('Submit '+stage,()=>{
           const body=$('s').value;
           if(!body.trim())throw Error('Write a draft first.');
-          const summary=$('stats').textContent+' · '+(report?$('score').textContent+' similarity, '+report.sources.length+' sources, '+report.n+' word phrases, '+report.excluded+' excluded, '+report.language:'No report');
+          const summary=Workspace.summary();
           if(confirm('Send '+stage+' and summary? '+summary))
             return send('submit',{stage,body,report:summary});
         });
@@ -74,23 +203,39 @@
     for(const p of room.papers){
       const box=el('article');
       el('strong',(room.teacher?p.uid+' · ':'')+p.stage+' · '+new Date(p.stamp*1000).toLocaleString(),box);
+      cards.push([p,box]);
+      if(p.paper){
+        el('p','Paper ID · '+p.paper+' · Revision '+p.revision+' · Submitted by '+p.actor,box);
+        button('Download receipt',()=>downloadFile('receipt-'+p.paper+'.json',JSON.stringify({
+          paper:p.paper,stage:p.stage,revision:p.revision,submitted:new Date(p.stamp*1000).toISOString(),actor:p.actor
+        },null,2)),box);
+      }
       el('p',p.report,box);
+      if(p.classMatch!=null)el('strong',p.classMatch+'% match to other class finals',box);
+      const earlier=room.papers.filter(x=>x.uid===p.uid&&x.stamp<=p.stamp&&x!==p&&x.stage!=='final');
+      if(p.stage==='final'&&earlier.length){
+        const history=el('details','',box);el('summary','Writing profile across checkpoints',history);
+        for(const old of earlier){
+          el('pre',old.stage+' → final · '+percent(compare(p.body,[old.body]).score)+' self-overlap\n'+contrast(old.body,p.body,$('lang').value),history);
+        }
+      }
       const details=el('details','',box);
       el('summary','Read checkpoint',details);el('pre',p.body,details);
       button('Open in editor',()=>{
         if($('s').value&&!confirm('Replace the text in the editor?'))return;
         $('s').value=p.body;$('s').dispatchEvent(new Event('input'));$('s').focus();
       },box);
-      if(room.teacher&&p.stage==='final'){
+      if(room.teacher&&p.stage==='final'&&!room.policy.released){
+        el('p',p.marks+' reviews saved'+(p.mine?' · you graded this paper':''),box);
         button('Grade final',()=>{
           if(ClarityReview.freeze(p.body)){
             selected=p.uid;$('feedback').value='';$('studio').scrollIntoView();
           }
         },box);
-        button('Return grade to '+p.uid,()=>{
+        button((hold?'Save independent review for ':'Return grade to ')+p.uid,()=>{
           const review=ClarityReview.value();
           if(selected!==p.uid||review.text!==p.body||!review.grade)throw Error('Choose Grade final for this student and score all four criteria.');
-          if(confirm('Return '+review.grade+'/100, notes and any audio to '+p.uid+(room.gradebook?' and sync score to the LMS?':'?')))
+          if(confirm((hold?'Hold for release · ':'Return ')+review.grade+'/100, notes and any recording for '+p.uid+(room.gradebook&&!hold?' and sync score to the LMS?':'?')))
             return send('grade',{uid:p.uid,review});
         },box);
       }
@@ -98,6 +243,7 @@
     for(const g of room.grades){
       const r=JSON.parse(g.payload);
       button('Read feedback · '+(room.teacher?g.uid+' · ':'')+r.grade+'/100',()=>{selected=null;openReview(r);});
+      if(r.reviews)r.reviews.forEach((v,i)=>button(g.uid+' · Review '+(i+1)+' · '+v.grade+'/100',()=>{selected=null;openReview(v);}));
       if(room.teacher&&room.gradebook&&!g.synced)button('Retry grade sync for '+g.uid,()=>send('sync',{uid:g.uid}));
     }
     if(room.assigned){

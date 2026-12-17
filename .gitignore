@@ -171,3 +171,11 @@ private/
 *.key
 classroom/registration*.json
 dist/
+private-dashboard.html
+private-activity.csv
+class.zip
+activity.csv
+review.json
+practice.json
+receipt-*.json
+similarity-report.json

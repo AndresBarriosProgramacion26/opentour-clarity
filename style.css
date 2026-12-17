@@ -37,3 +37,15 @@ source-metric{display:block;border-top:1px solid #e1dff0;padding:14px 0}
 #classroom textarea{min-height:78px}
 #classroom button{margin-right:6px}
 #classroom article{padding:16px 0;border-bottom:1px solid #e1dff0}
+video{max-width:100%;max-height:300px}
+#template,#criteria{min-height:70px}
+#docFlags,#oldInfo,#classroom pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#docFlags{color:#7b481d;font:inherit}
+#classroom details,.format{margin:14px 0}
+#classroom label{display:block;margin:8px 0}
+#segments,#categories{max-height:360px;overflow:auto}
+#classroom article[hidden],[hidden]{display:none!important}
+:focus-visible{outline:3px solid #553bbf;outline-offset:3px}
+@media(max-width:600px){button,summary{min-height:44px}input,textarea,select{font-size:16px!important}section{padding:16px}}
+
+@media print{#classroom,#practice{display:none!important}}

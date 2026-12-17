@@ -59,3 +59,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(search(upgraded,'en','trees'))==2
     upgraded.close()
 print('Legacy catalog migration passed')
+blend=server.combine('A'*799+'.'+'B'*399+'.',[(0,0.1),(400,0.9)],None,'test',None)
+assert blend['assessed']==1200 and round(blend['flagged'],3)==0.667
+assert [round(x['score'],1) for x in blend['sentences']]==[0.3,0.9]
+assert server.windows('x'*1201)==[0,200,401]
+print('Overlapping model coverage and per-sentence blending passed')

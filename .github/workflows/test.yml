@@ -32,7 +32,12 @@ jobs:
           .venv/bin/python -m pip install -r local/requirements.txt -r classroom/requirements.txt
           .venv/bin/python tests/local_test.py
           .venv/bin/python tests/http_test.py
-          .venv/bin/python tests/classroom_test.py
+          .venv/bin/python tests/workflows_test.py
+      - name: Exercise desktop and phone layouts in Chromium
+        run: |
+          .venv/bin/python -m pip install 'playwright>=1.52,<2'
+          .venv/bin/python -m playwright install --only-shell chromium
+          .venv/bin/python tests/browser_test.py
       - name: Test optional source converters
         run: |
           echo '<html><body>Library example</body></html>' > sample.html
